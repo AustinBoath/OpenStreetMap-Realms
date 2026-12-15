@@ -198,10 +198,10 @@ final class Launcher extends JFrame {
     private void newPlanet() {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
         JPasswordField p1 = new JPasswordField(24), p2 = new JPasswordField(24);
-        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)"});
+        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world"});
         JPanel pn = new JPanel(new GridLayout(0, 1, 4, 4));
         pn.add(new JLabel("Planet name")); pn.add(name);
-        pn.add(new JLabel("Type (Random and Imported planets come in a later version)")); pn.add(type);
+        pn.add(new JLabel("World type")); pn.add(type);
         pn.add(new JLabel("Administrator username (no email needed)")); pn.add(user);
         pn.add(new JLabel("Password")); pn.add(p1);
         pn.add(new JLabel("Confirm password")); pn.add(p2);
@@ -209,12 +209,22 @@ final class Launcher extends JFrame {
             if (JOptionPane.showConfirmDialog(this, pn, "New planet", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
             if (!new String(p1.getPassword()).equals(new String(p2.getPassword()))) { JOptionPane.showMessageDialog(this, "The passwords don't match.", Version.NAME, JOptionPane.WARNING_MESSAGE); continue; }
             try {
-                String t = type.getSelectedIndex() == 0 ? "SANDBOX" : type.getSelectedIndex() == 1 ? "ENDLESS_OCEAN" : "EARTH";
+                String chosen = type.getSelectedIndex() == 0 ? "SANDBOX" : type.getSelectedIndex() == 1 ? "ENDLESS_OCEAN" : "EARTH";
+                if(type.getSelectedIndex()==3){
+                    String[] modes={"Continental","Single Country"};
+                    Object mode=JOptionPane.showInputDialog(this,"Generation mode","Random world",JOptionPane.PLAIN_MESSAGE,null,modes,modes[0]);
+                    if(mode==null)return;
+                    String[] sizes=mode.equals("Continental")?new String[]{"4","5","6","7","8"}:new String[]{"10","54","735","2040","10000","36000","84400","103000","268000"};
+                    Object size=JOptionPane.showInputDialog(this,mode.equals("Continental")?"Continents":"Island area (km²)","Random world",JOptionPane.PLAIN_MESSAGE,null,sizes,sizes[2]);
+                    if(size==null)return;
+                    chosen=(mode.equals("Continental")?"RANDOM_CONTINENTAL_":"RANDOM_COUNTRY_")+size;
+                }
+                final String t=chosen;
                 String n = name.getText(), u = user.getText(), pw = new String(p1.getPassword());
                 Accounts.validateNewAccount(u, pw);
                 if (n.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
                 busy("Creating \"" + n + "\"...", () -> {
-                    try { pm.create(n, t, u, pw, (pct, msg) -> SwingUtilities.invokeLater(() -> status.setText("Building Earth... " + pct + "%  -  " + msg))); }
+                    try { pm.create(n, t, u, pw, (pct, msg) -> SwingUtilities.invokeLater(() -> status.setText("Generating world... " + pct + "%  -  " + msg))); }
                     catch (Exception e) { throw new RuntimeException(e); }
                 }, null);
                 return;
