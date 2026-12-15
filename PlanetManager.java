@@ -74,7 +74,7 @@ final class PlanetManager {
 
     PlanetMeta create(String name, String type, String adminUser, String adminPass, EarthImporter.Progress progress) throws Exception {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
-        if (!type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !type.equals("EARTH"))
+        if (!type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !type.equals("EARTH") && !type.matches("RANDOM_CONTINENTAL_[4-8]|RANDOM_COUNTRY_(10|54|735|2040|10000|36000|84400|103000|268000)"))
             throw new IllegalArgumentException("Planet type " + type + " is not available yet.");
         if (type.equals("EARTH") && !EarthImporter.available(Dirs.data().resolve("earth")))
             throw new IllegalArgumentException("The Earth data files are missing from " + Dirs.data().resolve("earth") + ".");
@@ -85,6 +85,8 @@ final class PlanetManager {
         p.id = uniqueId(slug(p.name));
         p.port = freePort();
         p.seed = new Random().nextLong();
+        if (type.startsWith("RANDOM_COUNTRY_")) { p.zoom = 8; }
+        if (type.startsWith("RANDOM_CONTINENTAL_")) { p.zoom = 2; }
         if (type.equals("EARTH")) { p.lat = 20; p.lon = 10; p.zoom = 2; }
         Path d = dir(p.id);
         Files.createDirectories(d.resolve("db"));
@@ -95,6 +97,7 @@ final class PlanetManager {
         try {
             try (GeoDb db = new GeoDb(d.resolve("db"))) {
                 Accounts.User admin = new Accounts(db).create(adminUser.trim(), adminPass, "admin");
+                if (type.startsWith("RANDOM_")) RandomWorld.load(db, admin.id(), p.seed, type, progress);
                 if (type.equals("EARTH")) EarthImporter.load(db, admin.id(), Dirs.data().resolve("earth"), progress);
             }
         } catch (Exception e) {
