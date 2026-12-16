@@ -60,9 +60,15 @@ for d in ("img", "locales"): shutil.copytree(os.path.join(dist, d), os.path.join
 os.makedirs(os.path.join(dst, "data"))
 for f in os.listdir(os.path.join(dist, "data")):
     if f.endswith(".min.json") and f != "imagery.min.json": shutil.copy(os.path.join(dist, "data", f), os.path.join(dst, "data", f))
-json.dump([{"id": "realms-planet", "name": "This planet", "type": "tms", "template": "/tiles/{zoom}/{x}/{y}.png", "default": True, "best": True,
-            "zoomExtent": [0, 19], "category": "map", "description": "The map of this planet, rendered live from its own data."}],
-          open(os.path.join(dst, "data", "imagery.min.json"), "w"))
+json.dump([
+    {"id": "realms-planet", "name": "This planet", "type": "tms", "template": "/tiles/{zoom}/{x}/{y}.png", "default": True, "best": True,
+     "zoomExtent": [0, 19], "category": "map", "description": "The map of this planet, rendered live from its own data."},
+    {"id": "osm-carto", "name": "OpenStreetMap", "type": "tms",
+     "template": "https://tile.openstreetmap.org/{zoom}/{x}/{y}.png",
+     "zoomExtent": [0, 19], "category": "map",
+     "attribution": {"required": True, "text": "© OpenStreetMap contributors", "url": "https://www.openstreetmap.org/copyright"},
+     "description": "Public OpenStreetMap Carto tiles for comparison with this planet."}
+], open(os.path.join(dst, "data", "imagery.min.json"), "w"))
 
 # English save-flow wording: this is a planet, not openstreetmap.org (no OSM donation appeal, no OSM promises)
 loc = os.path.join(dst, "locales", "en.min.json")

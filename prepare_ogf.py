@@ -41,13 +41,19 @@ for name in set(re.findall(r'/static/ogf/images/([\w./-]+)',(dest/'screen.css').
         target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy(original,target)
 
-# Keep the upstream map class and layer selection. Only the current planet is a base layer.
+# Keep the upstream map class and layer selection. Local planet is default; OpenStreetMap Carto is available for comparison.
 js=(assets/'javascripts/leaflet.map.js').read_text()
 js=js[:js.index('    var copyright')] + '''
-    this.baseLayers = [L.tileLayer('/tiles/{z}/{x}/{y}.png', {
-      name:'Local planet',code:'B',keyid:'ogf-carto',maxZoom:19,maxNativeZoom:19,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:3,
-      attribution:document.getElementById('credits').innerHTML
-    })];
+    this.baseLayers = [
+      L.tileLayer('/tiles/{z}/{x}/{y}.png', {
+        name:'This planet',code:'B',keyid:'ogf-carto',maxZoom:19,maxNativeZoom:19,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:3,
+        attribution:document.getElementById('credits').innerHTML
+      }),
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        name:'OpenStreetMap',code:'O',keyid:'osm-carto',maxZoom:19,maxNativeZoom:19,
+        attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+      })
+    ];
 ''' + js[js.index('    this.on("layeradd"'):]
 js=js[:js.index('  getUrl: function')]+'});\n'
 (dest/'map.js').write_text('L.OSM={};var I18n={t:k=>k.endsWith(".in")?"Zoom in":"Zoom out"};\n'+js)
