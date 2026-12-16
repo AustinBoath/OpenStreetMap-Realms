@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.24)
+project(RealmsRenderer LANGUAGES CXX)
+find_package(mapnik CONFIG REQUIRED)
+add_executable(realms-mapnik render.cpp)
+target_compile_features(realms-mapnik PRIVATE cxx_std_20)
+target_compile_definitions(realms-mapnik PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(realms-mapnik PRIVATE mapnik::mapnik)

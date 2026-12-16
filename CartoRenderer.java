@@ -21,17 +21,14 @@ final class CartoRenderer implements AutoCloseable {
     private final java.util.concurrent.atomic.AtomicBoolean warming=new java.util.concurrent.atomic.AtomicBoolean();
     private final TileRenderer preview;
     private final Runnable ready;
+    private static final boolean WINDOWS=System.getProperty("os.name").startsWith("Windows");
+    private NativeCarto nativeSession;
     private String dockerExe="docker";
     volatile String status="OpenStreetMap Carto · Local cache";
 
     CartoRenderer(GeoDb db,PlanetMeta meta,Path dir,Runnable ready){
         this.ready=ready;
         preview=new TileRenderer(db,meta);
-        String programs=System.getenv("ProgramFiles");
-        if(programs!=null){
-            Path cli=Path.of(programs,"Docker","Docker","resources","bin","docker.exe");
-            if(Files.isRegularFile(cli))dockerExe=cli.toString();
-        }
         this.db=db;
         ocean=meta.isOceanWorld();
         log=dir.resolve("carto.log").toFile();
@@ -128,13 +125,26 @@ final class CartoRenderer implements AutoCloseable {
     private synchronized byte[] render(int z,int x,int y) throws Exception {
         if(closed||System.currentTimeMillis()<retryAfter)throw new ApiError(503,status);
         try{
-            if(worker==null||!worker.isAlive())start();
+            if(WINDOWS){
+                if(nativeSession==null){
+                    status="Local preview · Starting bundled PostGIS…";
+                    nativeSession=new NativeCarto(STYLE,log);
+                    nativeSession.start();
+                }
+                if(worker==null||!worker.isAlive())version=-1;
+            }else if(worker==null||!worker.isAlive())start();
             long current=db.dataVersion.get();
             if(version!=current){
                 status="Local preview · Loading planet into Carto…";
+                if(WINDOWS){
+                    worker=nativeSession.load(db,ocean);
+                    in=new DataInputStream(new BufferedInputStream(worker.getInputStream()));
+                    out=new BufferedWriter(new OutputStreamWriter(worker.getOutputStream(),StandardCharsets.UTF_8));
+                }else{
                 out.write(ocean?"load 1\n":"load 0\n");
                 snapshot(db,out);
                 out.flush();
+                }
                 if(!line().equals("ready"))throw new IOException("Import failed");
                 version=current;
             }
@@ -148,6 +158,7 @@ final class CartoRenderer implements AutoCloseable {
             status="OpenStreetMap Carto 5.9.0 · Mapnik";
             return png;
         }catch(Exception e){
+            if(nativeSession!=null){nativeSession.close();nativeSession=null;}
             if(worker!=null)worker.destroy();
             retryAfter=System.currentTimeMillis()+60000;
             failed=true;
@@ -161,5 +172,6 @@ final class CartoRenderer implements AutoCloseable {
     public void close(){
         closed=true;
         if(worker!=null)worker.destroy();
+        if(WINDOWS)synchronized(this){if(nativeSession!=null)nativeSession.close();}
     }
 }
