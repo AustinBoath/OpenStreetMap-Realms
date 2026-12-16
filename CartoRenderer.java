@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
-/** One independent, network-isolated Mapnik worker per open planet. */
+/** One private, local Mapnik worker per open planet. */
 final class CartoRenderer implements AutoCloseable {
     private static final String IMAGE="realms-carto:5.9.0-r1";
     private static final Path STYLE=Dirs.web().resolveSibling("carto").toAbsolutePath();
@@ -23,7 +23,6 @@ final class CartoRenderer implements AutoCloseable {
     private final Runnable ready;
     private static final boolean WINDOWS=System.getProperty("os.name").startsWith("Windows");
     private NativeCarto nativeSession;
-    private String dockerExe="docker";
     volatile String status="OpenStreetMap Carto · Local cache";
 
     CartoRenderer(GeoDb db,PlanetMeta meta,Path dir,Runnable ready){
@@ -36,7 +35,7 @@ final class CartoRenderer implements AutoCloseable {
 
     private ProcessBuilder docker(String... args){
         var cmd=new ArrayList<String>();
-        cmd.add(dockerExe);
+        cmd.add("docker");
         Collections.addAll(cmd,args);
         return new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.appendTo(log));
     }
@@ -141,9 +140,9 @@ final class CartoRenderer implements AutoCloseable {
                     in=new DataInputStream(new BufferedInputStream(worker.getInputStream()));
                     out=new BufferedWriter(new OutputStreamWriter(worker.getOutputStream(),StandardCharsets.UTF_8));
                 }else{
-                out.write(ocean?"load 1\n":"load 0\n");
-                snapshot(db,out);
-                out.flush();
+                    out.write(ocean?"load 1\n":"load 0\n");
+                    snapshot(db,out);
+                    out.flush();
                 }
                 if(!line().equals("ready"))throw new IOException("Import failed");
                 version=current;

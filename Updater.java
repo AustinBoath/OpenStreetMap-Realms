@@ -75,7 +75,10 @@ final class Updater {
         }
         if(build(dest)!=number)throw new IOException("Wrong build number");
         for(String path:List.of("runtime/bin/javaw.exe","lib/realms-1.3.0.jar","lib/h2.jar",
-            "web/id/iD.min.js","web/leaflet/leaflet.js","carto/project.xml","carto/renderer/worker.py")){
+            "web/id/iD.min.js","web/leaflet/leaflet.js","carto/project.xml","carto/renderer/worker.py",
+                "native/pg/bin/postgres.exe","native/pg/bin/initdb.exe","native/pg/bin/pg_ctl.exe",
+                "native/pg/lib/postgis-3.dll","native/osm/osm2pgsql.exe","native/mapnik/realms-mapnik.exe",
+                "native/mapnik/proj.db","native/fonts/NotoSans-Regular.ttf")){
             Path f=dest.resolve(path);
             if(!Files.isRegularFile(f)||Files.size(f)==0)throw new IOException("Missing "+path);
         }

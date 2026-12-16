@@ -6,27 +6,7 @@ on:
 permissions:
   contents: write
 jobs:
-  database:
-    if: contains(github.event.head_commit.message, '[database only]')
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: temurin
-      - name: Exercise Windows database and importer
-        shell: pwsh
-        run: |
-          python native/package.py "Test Realms"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          git clone --depth 1 --branch v5.9.0 https://github.com/openstreetmap-carto/openstreetmap-carto.git "Test Realms/carto"
-          curl.exe -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/h2database/h2/2.2.220/h2-2.2.220.jar -o h2.jar
-          javac --release 21 -encoding UTF-8 -cp h2.jar -d out *.java
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          java "-Drealms.web=$pwd\Test Realms\web" -cp "out;h2.jar" realms.NativeCartoTest db
   native:
-    if: "!contains(github.event.head_commit.message, '[database only]')"
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -46,8 +26,21 @@ jobs:
         run: |
           .\ports\bootstrap-vcpkg.bat -disableMetrics
           .\ports\vcpkg.exe install 'mapnik[core,input-postgis,png,proj,libxml2,svg-renderer]:x64-realms' --overlay-triplets="$pwd\native" --x-install-root=C:\realms-sdk\installed --clean-after-build
+      - name: Compile and bundle the native Carto renderer
+        shell: pwsh
+        run: |
+          cmake -S native -B build-native -A x64 "-DCMAKE_TOOLCHAIN_FILE=$pwd/ports/scripts/buildsystems/vcpkg.cmake" "-DVCPKG_INSTALLED_DIR=C:/realms-sdk/installed" "-DVCPKG_TARGET_TRIPLET=x64-realms" "-DVCPKG_OVERLAY_TRIPLETS=$pwd/native" -DVCPKG_APPLOCAL_DEPS=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-native --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python native/package.py dist/OpenStreetMap-Realms C:/realms-sdk/installed/x64-realms
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-renderer
+          path: dist/OpenStreetMap-Realms/native
+          if-no-files-found: error
   build:
-    if: "!contains(github.event.head_commit.message, '[sdk only]') && !contains(github.event.head_commit.message, '[database only]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +77,10 @@ jobs:
           curl -fL --retry 3 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse' -o /tmp/jre.zip
           unzip -q /tmp/jre.zip -d /tmp/realms-jre
           cp -r /tmp/realms-jre/*/* "$D/runtime/"
-          sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+          sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 fonts-noto-core
+          mkdir -p "$D/native/fonts"
+          cp /usr/share/fonts/truetype/noto/*.ttf "$D/native/fonts/"
+          cp /usr/share/doc/fonts-noto-core/copyright "$D/native/fonts/LICENSE.txt"
           python3 -m pip install --break-system-packages Pillow
           python3 make_icon.py
           printf '1 ICON "realms.ico"\n' > icon.rc
@@ -96,26 +92,41 @@ jobs:
           cp -r web/licenses "$D/"
           test -f "$D/runtime/bin/javaw.exe"
           test -f "$D/web/id/iD.min.js"
-          (cd dist && zip -qr OpenStreetMap-Realms-dev-windows-x64.zip OpenStreetMap-Realms)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OpenStreetMap-Realms-dev-windows-x64
-          path: dist/OpenStreetMap-Realms-dev-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: installer-input
           path: |
             dist/OpenStreetMap-Realms/**
-            dist/OpenStreetMap-Realms-dev-windows-x64.zip
             installer.iss
             realms.ico
   installer:
-    needs: build
+    needs: [build, native]
     runs-on: windows-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: installer-input
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-renderer
+          path: dist/OpenStreetMap-Realms/native
+      - name: Exercise the exact bundled Windows runtime in a path containing spaces
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $app = "$pwd\dist\OpenStreetMap Realms"
+          Rename-Item dist/OpenStreetMap-Realms 'OpenStreetMap Realms'
+          & "$app\runtime\bin\java.exe" "-Drealms.web=$app\web" -cp "$app\lib\realms-1.3.0.jar;$app\lib\h2.jar" realms.NativeCartoTest
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Rename-Item $app 'OpenStreetMap-Realms'
+      - name: Create the in-app update containing the native renderer
+        shell: pwsh
+        run: |
+          cd dist
+          7z a -tzip -mx=5 OpenStreetMap-Realms-dev-windows-x64.zip OpenStreetMap-Realms
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-Item OpenStreetMap-Realms-dev-windows-x64.zip).Length -gt 512MB) { throw 'Legacy updater download limit exceeded' }
+          if ((Get-ChildItem OpenStreetMap-Realms -Recurse -File | Measure-Object Length -Sum).Sum -gt 1GB) { throw 'Legacy updater unpacked limit exceeded' }
       - name: Compile installer
         shell: pwsh
         run: |
@@ -130,4 +141,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-Setup.exe dist/OpenStreetMap-Realms-dev-windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap Realms dev ${GITHUB_RUN_NUMBER}" --notes "Install Setup once. Future updates run inside Realms. The ZIP is the automatic update payload. Installer unsigned."
+        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-Setup.exe dist/OpenStreetMap-Realms-dev-windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap Realms dev ${GITHUB_RUN_NUMBER}" --notes "Native x64 OpenStreetMap Carto with bundled Mapnik, PostgreSQL, PostGIS and osm2pgsql. No Docker or WSL required. Install Setup once or update in Realms. Installer unsigned."

@@ -1,10 +1,10 @@
 OpenStreetMap Realms 1.4.0
 ==========================
 Create your own map worlds ("planets") on your own computer, draw them in a browser, and see them rendered live.
-The map opens immediately with a local preview. Full Carto rendering uses Docker Desktop in Linux container mode.
+The map opens immediately with a local preview. The Windows app includes its own offline OpenStreetMap Carto renderer.
 
 HOW TO USE
-  1. Run OpenStreetMap-Realms-Setup.exe once. Start Docker Desktop for full OpenStreetMap Carto rendering.
+  1. Run OpenStreetMap-Realms-Setup.exe once. No separate database, Docker or WSL setup is required.
   2. Double-click OpenStreetMap-Realms.exe.
   3. Click "New planet...", choose a name, type and administrator login (no email needed).
   4. Select the planet and click "Open" (or double-click it). Your browser shows the planet's map.
@@ -45,7 +45,7 @@ TERRITORY BACKUPS
 
 MAPS
   Mapnik renders the bundled OpenStreetMap Carto style using local PostGIS and osm2pgsql.
-  After first setup the renderer runs locally without a network connection. Re-import after saves
+  The renderer runs offline from the first launch. Re-import after saves
   may take time for large planets. Check carto.log in the planet folder if rendering fails.
 
 MODS
@@ -58,6 +58,6 @@ LOCAL OPENGEOFICTION WEBSITE
   upstream page templates, Bootstrap styles, Leaflet map class and zoom controls with the
   local Realms API, editor and accounts. It does not run the public Rails community services.
   Export saves the current view as OSM XML. Zoom in for large areas.
-  During setup or if Docker is absent, a labelled local preview keeps the planet usable.
-  Retry Carto after starting Docker Desktop. Allow network access for the first image build.
+  While the local renderer starts, a labelled preview keeps the planet usable.
+  The temporary PostGIS mirror is rebuilt from local map objects and removed on normal shutdown.
   Realms switches to Mapnik automatically when ready. The preview never enters the Carto cache.

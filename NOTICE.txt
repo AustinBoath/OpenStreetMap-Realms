@@ -11,7 +11,14 @@ Natural Earth 1:50m vector data (public domain) - https://www.naturalearthdata.c
 
 OpenStreetMap Carto v5.9.0 (see carto/LICENSE.txt)
 https://github.com/openstreetmap-carto/openstreetmap-carto
-Local rendering uses Mapnik, PostgreSQL, PostGIS and osm2pgsql in a Debian container.
+Windows builds include a native renderer and local database components.
+Mapnik (LGPL 2.1) and dependencies from Microsoft vcpkg. See native/licenses and the workflow for source revisions.
+https://github.com/mapnik/mapnik
+PostgreSQL 16.16 https://www.postgresql.org/ftp/source/v16.16/ (see native/pg/server_license.txt)
+PostGIS 3.7.0 https://download.osgeo.org/postgis/source/postgis-3.7.0.tar.gz (see native/pg/LICENSE)
+osm2pgsql 1.11.0 https://github.com/osm2pgsql-dev/osm2pgsql/tree/1.11.0 (see native/osm/COPYING)
+Noto fonts from fonts-noto-core (see native/fonts/LICENSE.txt)
+Native build recipes and download hashes are provided in the native directory of the Realms source.
 Territory data © OpenGeoFiction contributors or © OpenStreetMap contributors, as selected.
 Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/
 
