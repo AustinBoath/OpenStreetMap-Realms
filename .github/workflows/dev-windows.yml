@@ -32,6 +32,9 @@ jobs:
           cp prepare_web.py prepare_earth.py build/
           python3 build/prepare_web.py
           python3 build/prepare_earth.py
+          python3 prepare_carto.py
+          mkdir -p "$D/carto"
+          tar --exclude=.git -C carto-upstream -cf - . | tar -C "$D/carto" -xf -
           cp -r web data "$D/"
           curl -fL --retry 3 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse' -o /tmp/jre.zip
           unzip -q /tmp/jre.zip -d /tmp/realms-jre
