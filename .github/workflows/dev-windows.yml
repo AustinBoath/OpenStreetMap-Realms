@@ -36,6 +36,12 @@ jobs:
           curl -fL --retry 3 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse' -o /tmp/jre.zip
           unzip -q /tmp/jre.zip -d /tmp/realms-jre
           cp -r /tmp/realms-jre/*/* "$D/runtime/"
+          sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+          python3 -m pip install --break-system-packages Pillow
+          python3 make_icon.py
+          printf '1 ICON "realms.ico"\n' > icon.rc
+          x86_64-w64-mingw32-windres icon.rc -O coff -o icon_windows_amd64.syso
+          echo "$GITHUB_RUN_NUMBER" > "$D/build-number.txt"
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w -H=windowsgui" -o "$D/OpenStreetMap-Realms.exe" .
           cp README.txt NOTICE.txt "$D/"
           cp -r web/licenses "$D/"
@@ -46,7 +52,32 @@ jobs:
         with:
           name: OpenStreetMap-Realms-dev-windows-x64
           path: dist/OpenStreetMap-Realms-dev-windows-x64.zip
-      - name: Publish prerelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-input
+          path: |
+            dist/OpenStreetMap-Realms/**
+            installer.iss
+            realms.ico
+  installer:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-input
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DBuildNumber=$env:GITHUB_RUN_NUMBER" installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenStreetMap-Realms-Setup
+          path: dist/OpenStreetMap-Realms-Setup.exe
+      - name: Publish installer
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-dev-windows-x64.zip --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap-Realms desktop dev ${GITHUB_RUN_NUMBER}" --notes "Experimental full desktop distribution with Random World. Unsigned; Windows runtime testing pending."
+        shell: bash
+        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-Setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap Realms dev ${GITHUB_RUN_NUMBER}" --notes "Unsigned experimental Windows installer. Existing planets remain in AppData."
