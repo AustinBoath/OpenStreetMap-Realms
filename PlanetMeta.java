@@ -11,6 +11,7 @@ final class PlanetMeta {
     String type = "SANDBOX";              // SANDBOX | ENDLESS_OCEAN | EARTH   (RANDOM / CUSTOM later)
     String engineVersion = Version.ENGINE;
     int format = Version.FORMAT;
+    boolean autoLogin = false;
     String accessMode = "PRIVATE";        // PRIVATE: login to read | PUBLIC: anyone reads, login to edit | OPEN: anyone edits
     String registration = "CLOSED";       // OPEN: visitors may create accounts | CLOSED: admin creates them
     long created = System.currentTimeMillis() / 1000;
@@ -29,6 +30,7 @@ final class PlanetMeta {
         p.type = str(m, "type", p.type);
         p.engineVersion = str(m, "engineVersion", p.engineVersion);
         p.format = (int) num(m, "format", p.format);
+        p.autoLogin = Boolean.TRUE.equals(m.get("autoLogin"));
         p.accessMode = str(m, "accessMode", p.accessMode);
         p.registration = str(m, "registration", p.registration);
         p.created = (long) num(m, "created", p.created);
@@ -48,6 +50,7 @@ final class PlanetMeta {
         m.put("type", type);
         m.put("engineVersion", engineVersion);
         m.put("format", (long) format);
+        m.put("autoLogin", autoLogin);
         m.put("accessMode", accessMode);
         m.put("registration", registration);
         m.put("created", created);
