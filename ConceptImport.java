@@ -228,20 +228,6 @@ final class ConceptImport {
     static void store(GeoDb.Bulk b,Map<Key,Item> items,String bounds) throws Exception {
         Connection c=b.transaction();
         Map<Key,Long> ids=new HashMap<>();
-        // Seed the availability map with every downloaded OSM id so completeness checks
-        // can see nodes that will be reserved in this same transaction.
-        for(Key key:items.keySet()) ids.put(key,0L);
-        // Drop ways/relations whose dependencies were not in the download (common for
-        // relation members outside the bbox on the native map API). Nodes always import.
-        for(var it=items.entrySet().iterator();it.hasNext();) {
-            var entry=it.next();
-            Elem x=entry.getValue().elem;
-            if(x.type=='n') continue;
-            if(!complete(x,ids)) {
-                ids.remove(entry.getKey());
-                it.remove();
-            }
-        }
         if(items.isEmpty()) throw new NoNewData();
         try(var find=c.prepareStatement("SELECT local_id FROM concept_sources WHERE kind=? AND osm_id=?");
             var add=c.prepareStatement("INSERT INTO concept_sources(kind,osm_id,local_id,cs,snapshot) VALUES(?,?,?,?,?)");
@@ -267,6 +253,31 @@ final class ConceptImport {
                 add.setString(1,String.valueOf(key.kind)); add.setLong(2,key.id);
                 add.setLong(3,id); add.setLong(4,b.changeset()); add.setString(5,entry.getValue().snapshot);
                 add.executeUpdate();
+            }
+            // Resolve dependencies from prior imports as well as this transaction.
+            for (var entry : items.entrySet()) {
+                Elem x = entry.getValue().elem;
+                Set<Key> required = new HashSet<>();
+                if (x.nodes != null) for (long n : x.nodes) required.add(new Key('n', n));
+                if (x.members != null) for (var m : x.members) required.add(new Key(m.type(), m.ref()));
+                for (Key key : required) {
+                    if (!ids.containsKey(key)) {
+                        find.setString(1, String.valueOf(key.kind));
+                        find.setLong(2, key.id);
+                        try (var rs = find.executeQuery()) {
+                            if (rs.next()) {
+                                long id = rs.getLong(1);
+                                try (var q = c.prepareStatement("SELECT visible FROM " + Elem.typeName(key.kind) + "s WHERE id=?")) {
+                                    q.setLong(1, id);
+                                    try (var row = q.executeQuery()) {
+                                        ids.put(key, row.next() && row.getBoolean(1) ? id : -id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    resolve(ids, key);
+                }
             }
             if(items.isEmpty()) throw new NoNewData();
             log.setLong(1,b.changeset()); log.setString(2,bounds);
