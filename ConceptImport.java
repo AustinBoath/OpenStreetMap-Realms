@@ -8,9 +8,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Read-only Overpass acquisition. Only the local planet transaction receives writes. */
 final class ConceptImport {
     static final String CREDIT = "<a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>© OpenStreetMap contributors · ODbL</a>";
-    private final TerritoryBackup.Source source;
+    interface Decoded { Map<Key,Item> fetch(String query) throws Exception; }
+    private final Decoded source;
     private final AtomicBoolean busy = new AtomicBoolean();
-    ConceptImport(TerritoryBackup.Source source) { this.source=source; }
+    ConceptImport() { source=ConceptOverpass::fetch; }
+    ConceptImport(TerritoryBackup.Source fixture) { source=q->decode(fixture.fetch(q)); }
 
     record Result(int status, Map<String,Object> body) {}
     record Key(char kind,long id) {}
@@ -29,9 +31,8 @@ final class ConceptImport {
             double area=6371.0088*6371.0088*Math.toRadians(e-w)*(Math.sin(Math.toRadians(n))-Math.sin(Math.toRadians(s)));
             if(area>Integer.getInteger("realms.concept.maxKm2",4)) throw new TerritoryBackup.TooLarge("area");
             String bbox=String.format(Locale.ROOT,"%.8f,%.8f,%.8f,%.8f",s,w,n,e);
-            String raw=source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;");
             Map<Key,Item> items;
-            try { items=decode(raw); }
+            try { items=source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;"); }
             catch(RuntimeException bad) { return error(502,"incomplete","Incomplete or invalid OSM data. Nothing imported. Try a smaller area."); }
             int count=0;
             if(!items.isEmpty()) {
@@ -47,8 +48,10 @@ final class ConceptImport {
             return error(413,"too_large","Area too large to import. Zoom in and try again.");
         } catch(ApiError conflict) {
             return error(conflict.status,"conflict",conflict.getMessage());
+        } catch(ConceptOverpass.Unavailable offline) {
+            return error(502,"network","Import failed. "+offline.getMessage()+". Check your connection or try a smaller view.");
         } catch(IOException network) {
-            return error(502,"network","Overpass is unavailable. Try again later.");
+            return error(502,"network","Connection interrupted. No data imported. Retry the import.");
         } catch(Exception failure) {
             if(failure instanceof InterruptedException) Thread.currentThread().interrupt();
             failure.printStackTrace();
@@ -171,7 +174,7 @@ final class ConceptImport {
           function notify(text){
             clearTimeout(timer);
             message.textContent=text;
-            timer=setTimeout(()=>message.textContent='',9000);
+            timer=setTimeout(()=>message.textContent='',text.startsWith('Import failed')?30000:9000);
           }
           button.onclick=async function(){
             const ctx=window.context;
@@ -182,6 +185,7 @@ final class ConceptImport {
             const bounds=[...extent[0],...extent[1]].join(',');
             button.disabled=editor.inert=true;
             button.textContent='Importing…';
+            const wait=setTimeout(()=>button.textContent='Waiting for Overpass…',10000);
             message.textContent='';
             try {
               const res=await fetch('/concept/import?bbox='+encodeURIComponent(bounds),
@@ -197,7 +201,7 @@ final class ConceptImport {
               notify(data.added ? data.added+' objects imported locally. Save edits to this planet only.' :
                 'Already imported. Your local changes are preserved.');
             } catch(err) { notify('Could not confirm the import. It is safe to retry.'); }
-            finally { button.disabled=editor.inert=false; button.textContent='Import from OpenStreetMap'; }
+            finally { clearTimeout(wait); button.disabled=editor.inert=false; button.textContent='Import from OpenStreetMap'; }
           };
         })();
         </script>

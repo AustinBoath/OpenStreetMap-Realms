@@ -21,12 +21,29 @@ public class ConceptTest {
             PlanetMeta p=pm.create("Adelaide","concept","admin","1234");
             check(pm.list().get(0).concept() && p.isOceanWorld());
             p.port=21934;
-            var rt=new PlanetRuntime(p,pm.dir(p.id),q->SAMPLE);
+            var rt=new PlanetRuntime(p,pm.dir(p.id),new ConceptImport(q->SAMPLE));
             rt.start();
             Runtime.getRuntime().addShutdownHook(new Thread(rt::close));
             Thread.sleep(Long.MAX_VALUE);
             return;
         }
+        var calls=new ArrayList<String>();
+        var recovered=ConceptOverpass.fetch("test",(host,q)->{
+            calls.add(host);
+            if(calls.size()==1)throw new java.net.http.HttpTimeoutException("timeout");
+            return SAMPLE;
+        });
+        check(calls.equals(ConceptOverpass.HOSTS) && recovered.size()==5);
+        check(ConceptOverpass.fetch("test",(h,q)->h.equals(ConceptOverpass.HOSTS.getFirst())?"<html>Error</html>":SAMPLE).size()==5);
+        try {
+            ConceptOverpass.fetch("test",(h,q)->{throw new java.io.IOException("HTTP 503");});
+            throw new AssertionError();
+        } catch(ConceptOverpass.Unavailable e){check(e.getMessage().contains("HTTP 503") && e.getMessage().contains("private.coffee"));}
+        calls.clear();
+        try {
+            ConceptOverpass.fetch("test",(h,q)->{calls.add(h);throw new TerritoryBackup.TooLarge("size");});
+            throw new AssertionError();
+        } catch(TerritoryBackup.TooLarge expected){check(calls.size()==1);}
         var dir=Files.createTempDirectory("concept");
         var service=new ConceptImport(q->{
             check(q.startsWith("nwr(-34.93700000,138.64000000,-34.93500000,138.64200000)") && q.contains(">>;"));

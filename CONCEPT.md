@@ -15,7 +15,7 @@ Imports commit a baseline immediately. Save in iD commits subsequent edits local
 
 ## Using Concept Mode
 
-Choose **New planet → Concept Mode**, open the map, zoom to a street and click **Edit**. In iD, click **Import from OpenStreetMap**. The visible area is sent to overpass-api.de. Only a bounding box and read-only query leave the planet through this importer. The local map data remains available offline.
+Choose **New planet → Concept Mode**, open the map, zoom to a street and click **Edit**. In iD, click **Import from OpenStreetMap**. The visible area is sent to overpass-api.de. If that service fails or returns incomplete data, Realms retries the same read-only query once on overpass.private.coffee. Only a bounding box and read-only query leave the planet through this importer. The local map data remains available offline.
 
 Save pending edits before importing. To plan a tunnel, draw a line in iD and set highway=proposed, proposed=motorway, tunnel=yes and layer=-1. Save to the local realm. Normal undo and redo apply to edits. Imports are committed separately, so take a planet backup before importing if you want to roll back the entire area.
 

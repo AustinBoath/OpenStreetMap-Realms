@@ -33,9 +33,9 @@ final class PlanetRuntime implements AutoCloseable {
     private final Map<String, Code> codes = new ConcurrentHashMap<>();
     private record Code(long uid, String challenge, String redirect, long expires) {}
 
-    PlanetRuntime(PlanetMeta meta, Path dir) { this(meta,dir,q -> TerritoryBackup.query("OSM",q)); }
-    PlanetRuntime(PlanetMeta meta, Path dir, TerritoryBackup.Source source) {
-        this.meta = meta; this.dir = dir; this.importer = new ConceptImport(source);
+    PlanetRuntime(PlanetMeta meta, Path dir) { this(meta,dir,new ConceptImport()); }
+    PlanetRuntime(PlanetMeta meta, Path dir, ConceptImport importer) {
+        this.meta = meta; this.dir = dir; this.importer = importer;
     }
 
     private final Map<String, Long> desktopTickets = new ConcurrentHashMap<>();
