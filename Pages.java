@@ -53,7 +53,7 @@ final class Pages {
         try{page=java.nio.file.Files.readString(Dirs.web().resolve("ogf/index.html"));}
         catch(java.io.IOException e){throw new IllegalStateException("OpenGeofiction website files missing",e);}
         String account=userName==null?"<a href='/login'>Log in</a>":h(userName)+" · <a href='/logout'>Log out</a>";
-        String credits=(m.type.startsWith("BACKUP_OGF")?"© OpenGeoFiction contributors · ":m.type.startsWith("BACKUP_OSM")?"© OpenStreetMap contributors · ":"")+name;
+        String credits=m.concept()?ConceptImport.CREDIT+" · "+name:(m.type.startsWith("BACKUP_OGF")?"© OpenGeoFiction contributors · ":m.type.startsWith("BACKUP_OSM")?"© OpenStreetMap contributors · ":"")+name;
         String script=""
             + "var m=location.hash.match(/map=(\\d+)\\/(-?[\\d.]+)\\/(-?[\\d.]+)/);"
             + "var z=m?+m[1]:" + m.zoom + ",la=m?+m[2]:" + m.lat + ",lo=m?+m[3]:" + m.lon + ";"
@@ -93,7 +93,7 @@ final class Pages {
             + "var container=document.getElementById('id-container');var s=document.createElement('script');s.src='iD.min.js';s.onload=s.onerror=function(){"
             + "if(typeof iD==='undefined'||!iD.utilDetect().support){container.innerHTML='Sorry, your browser is not supported.';return;}"
             + "var context=iD.coreContext().assetPath('').containerNode(container);window.context=context;context.init();};document.head.appendChild(s);"
-            + "</script></body></html>";
+            + "</script>" + (m.concept()?ConceptImport.toolbar():"") + "</body></html>";
     }
 
     static String connect(PlanetMeta m, String origin) {

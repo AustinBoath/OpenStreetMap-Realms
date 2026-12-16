@@ -1,0 +1,206 @@
+package realms;
+
+import java.io.IOException;
+import java.sql.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Read-only Overpass acquisition. Only the local planet transaction receives writes. */
+final class ConceptImport {
+    static final String CREDIT = "<a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>© OpenStreetMap contributors · ODbL</a>";
+    private final TerritoryBackup.Source source;
+    private final AtomicBoolean busy = new AtomicBoolean();
+    ConceptImport(TerritoryBackup.Source source) { this.source=source; }
+
+    record Result(int status, Map<String,Object> body) {}
+    record Key(char kind,long id) {}
+    record Item(Elem elem,String snapshot) {}
+    static Result error(int status,String code,String message) {
+        return new Result(status,Map.of("code",code,"message",message));
+    }
+
+    Result run(GeoDb db,long uid,String bounds) {
+        if(!busy.compareAndSet(false,true)) return error(409,"busy","Another import is running. Try again shortly.");
+        try {
+            double[] box=Arrays.stream(bounds.split(",",-1)).mapToDouble(Double::parseDouble).toArray();
+            if(box.length!=4) throw new NumberFormatException();
+            double w=box[0],s=box[1],e=box[2],n=box[3];
+            if(!(w>=-180 && w<e && e<=180 && s>=-90 && s<n && n<=90)) throw new NumberFormatException();
+            double area=6371.0088*6371.0088*Math.toRadians(e-w)*(Math.sin(Math.toRadians(n))-Math.sin(Math.toRadians(s)));
+            if(area>Integer.getInteger("realms.concept.maxKm2",4)) throw new TerritoryBackup.TooLarge("area");
+            String bbox=String.format(Locale.ROOT,"%.8f,%.8f,%.8f,%.8f",s,w,n,e);
+            String raw=source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;");
+            Map<Key,Item> items;
+            try { items=decode(raw); }
+            catch(RuntimeException bad) { return error(502,"incomplete","Incomplete or invalid OSM data. Nothing imported. Try a smaller area."); }
+            int count=0;
+            if(!items.isEmpty()) {
+                try {
+                    db.bulkLoad(uid,"OpenStreetMap import · © OpenStreetMap contributors (ODbL)",b->store(b,items,bounds));
+                    count=items.size();
+                } catch(NoNewData ignored) { /* rollback an empty changeset */ }
+            }
+            return new Result(200,Map.of("added",count,"received",items.size(),"areaKm2",area));
+        } catch(NumberFormatException bad) {
+            return error(400,"bounds","Invalid viewport. Recentre the map and try again.");
+        } catch(TerritoryBackup.TooLarge large) {
+            return error(413,"too_large","Area too large to import. Zoom in and try again.");
+        } catch(ApiError conflict) {
+            return error(conflict.status,"conflict",conflict.getMessage());
+        } catch(IOException network) {
+            return error(502,"network","Overpass is unavailable. Try again later.");
+        } catch(Exception failure) {
+            if(failure instanceof InterruptedException) Thread.currentThread().interrupt();
+            failure.printStackTrace();
+            return error(500,"storage","Import failed. Check storage and try again.");
+        } finally { busy.set(false); }
+    }
+
+    static void check(boolean valid) { if(!valid) throw new IllegalArgumentException(); }
+
+    @SuppressWarnings("unchecked")
+    static Map<Key,Item> decode(String raw) throws TerritoryBackup.TooLarge {
+        var response=Json.parseObject(raw);
+        check(!response.containsKey("remark"));
+        var rows=(List<Map<String,Object>>)response.get("elements");
+        if(rows.size()-1>Integer.getInteger("realms.concept.maxObjects",50000))
+            throw new TerritoryBackup.TooLarge("objects");
+        // A final Overpass count distinguishes a complete response from a partial result.
+        var tail=rows.remove(rows.size()-1);
+        check("count".equals(tail.get("type")) &&
+            String.valueOf(rows.size()).equals(((Map<?,?>)tail.get("tags")).get("total")));
+        Map<Key,Item> items=new LinkedHashMap<>();
+        for(var row:rows) {
+            Elem x=TerritoryBackup.element(row);
+            check(row.get("id") instanceof Long && x.id>0);
+            for(var tag:x.tags.entrySet()) check(!tag.getKey().isEmpty() && tag.getValue()!=null);
+            if(x.type=='n') {
+                check(Math.abs(TerritoryBackup.num(row,"lat"))<=90 && Math.abs(TerritoryBackup.num(row,"lon"))<=180);
+                x.hasLoc=true;
+            } else if(x.type=='w') {
+                check(x.nodes.length>=2 && Arrays.stream(x.nodes).distinct().limit(2).count()==2);
+                for(Object id:(List<?>)row.get("nodes")) check(id instanceof Long);
+            } else {
+                for(var m:x.members) check(m.role()!=null && m.role().length()<=255);
+                for(var m:(List<Map<?,?>>)row.get("members")) check(m.get("ref") instanceof Long);
+            }
+            check(items.put(new Key(x.type,x.id),new Item(x,Json.compact(row)))==null);
+        }
+        for(var item:items.values()) {
+            for(long id:item.elem.nodes) check(items.containsKey(new Key('n',id)));
+            for(var m:item.elem.members) check(items.containsKey(new Key(m.type(),m.ref())));
+        }
+        return items;
+    }
+
+    static class NoNewData extends Exception {}
+    static long resolve(Map<Key,Long> ids,Key key) {
+        long id=ids.get(key);
+        if(id<0) throw new ApiError(409,"A required feature was deleted locally. Import cancelled to preserve your edits.");
+        return id;
+    }
+
+    static void store(GeoDb.Bulk b,Map<Key,Item> items,String bounds) throws Exception {
+        Connection c=b.transaction();
+        Map<Key,Long> ids=new HashMap<>();
+        try(var find=c.prepareStatement("SELECT local_id FROM concept_sources WHERE kind=? AND osm_id=?");
+            var add=c.prepareStatement("INSERT INTO concept_sources(kind,osm_id,local_id,cs,snapshot) VALUES(?,?,?,?,?)");
+            var log=c.prepareStatement("INSERT INTO concept_imports VALUES(?,?,?,?)")) {
+            for(var it=items.entrySet().iterator();it.hasNext();) {
+                var entry=it.next();
+                Key key=entry.getKey();
+                find.setString(1,String.valueOf(key.kind)); find.setLong(2,key.id);
+                try(var rs=find.executeQuery()) {
+                    if(rs.next()) {
+                        long id=rs.getLong(1);
+                        String table=Elem.typeName(key.kind)+"s";
+                        try(var q=c.prepareStatement("SELECT visible FROM "+table+" WHERE id=?")) {
+                            q.setLong(1,id);
+                            try(var row=q.executeQuery()) { ids.put(key,row.next() && row.getBoolean(1)?id:-id); }
+                        }
+                        it.remove();
+                        continue;
+                    }
+                }
+                long id=b.reserve(key.kind);
+                ids.put(key,id);
+                add.setString(1,String.valueOf(key.kind)); add.setLong(2,key.id);
+                add.setLong(3,id); add.setLong(4,b.changeset()); add.setString(5,entry.getValue().snapshot);
+                add.executeUpdate();
+            }
+            if(items.isEmpty()) throw new NoNewData();
+            log.setLong(1,b.changeset()); log.setString(2,bounds);
+            log.setLong(3,System.currentTimeMillis()/1000);
+            log.setString(4,"© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright");
+            log.executeUpdate();
+            // Nodes must precede way bounding box calculation. Preallocated IDs allow cyclic relations.
+            for(char kind:new char[]{'n','w','r'}) for(var entry:items.entrySet()) {
+                Elem x=entry.getValue().elem;
+                if(x.type!=kind) continue;
+                x.id=ids.get(entry.getKey());
+                for(int i=0;i<x.nodes.length;i++) x.nodes[i]=resolve(ids,new Key('n',x.nodes[i]));
+                x.members.replaceAll(m->new Elem.Member(m.type(),resolve(ids,new Key(m.type(),m.ref())),m.role()));
+                b.original(x);
+            }
+        }
+    }
+
+    static String toolbar() {
+        return """
+        <style>
+        #id-container{height:calc(100% - 48px)}
+        #concept{display:flex;align-items:center;gap:14px;padding:0 14px;height:48px;background:#163c36;color:white;font:14px system-ui}
+        #concept button{background:#ffda94;color:#17322d;border:0;border-radius:6px;font:bold 13px system-ui;padding:8px 13px;cursor:pointer}
+        #concept button:disabled{opacity:.65;cursor:wait}
+        #concept a{margin-left:auto;color:#e0ede7;font-size:12px}
+        #concept-message{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);z-index:10000;background:#173c36;color:white;border-radius:8px;padding:12px 18px;box-shadow:0 4px 16px #0003}
+        #concept-message:empty{display:none}
+        @media(max-width:680px){#concept{gap:6px;padding:0 6px;font-size:12px}#concept button,#concept a{font-size:11px}}
+        </style>
+        <div id="concept"><strong>Concept Mode</strong>
+        <button type="button" id="concept-import">Import from OpenStreetMap</button>
+        <span role="status" id="concept-message"></span>
+        """ + CREDIT + """
+        </div>
+        <script>
+        (function(){
+          const panel=document.querySelector('#concept'), button=panel.querySelector('button');
+          const message=document.querySelector('#concept-message'), editor=document.querySelector('#id-container');
+          document.body.prepend(panel);
+          let timer;
+          function notify(text){
+            clearTimeout(timer);
+            message.textContent=text;
+            timer=setTimeout(()=>message.textContent='',9000);
+          }
+          button.onclick=async function(){
+            const ctx=window.context;
+            if(!ctx || !ctx.mode()) return notify('Wait for iD to finish loading.');
+            if(ctx.history().hasChanges() || ctx.mode().id!=='browse')
+              return notify('Save any pending edits and return to browse mode before importing.');
+            const extent=ctx.map().extent();
+            const bounds=[...extent[0],...extent[1]].join(',');
+            button.disabled=editor.inert=true;
+            button.textContent='Importing…';
+            message.textContent='';
+            try {
+              const res=await fetch('/concept/import?bbox='+encodeURIComponent(bounds),
+                {method:'POST',headers:{'X-Realms-Import':'1'}});
+              if(res.status===401 || res.status===403) return notify('Log in with editing permission to import.');
+              const data=await res.json();
+              if(!res.ok) return notify(data.message);
+              if(!data.received) return notify('No OpenStreetMap features found in this view.');
+              if(ctx.history().hasChanges() || ctx.mode().id!=='browse')
+                return notify('Import saved locally. Save your edits and refresh to see it.');
+              ctx.connection().reset();
+              ctx.loadTiles(ctx.projection);
+              notify(data.added ? data.added+' objects imported locally. Save edits to this planet only.' :
+                'Already imported. Your local changes are preserved.');
+            } catch(err) { notify('Could not confirm the import. It is safe to retry.'); }
+            finally { button.disabled=editor.inert=false; button.textContent='Import from OpenStreetMap'; }
+          };
+        })();
+        </script>
+        """;
+    }
+}

@@ -16,6 +16,7 @@ final class PlanetRuntime implements AutoCloseable {
     final PlanetMeta meta;
     final Path dir;
     GeoDb db;
+    final ConceptImport importer;
     Accounts acc;
     CartoRenderer tiles;
     private HttpServer http;
@@ -31,7 +32,10 @@ final class PlanetRuntime implements AutoCloseable {
     private final Map<String, Code> codes = new ConcurrentHashMap<>();
     private record Code(long uid, String challenge, String redirect, long expires) {}
 
-    PlanetRuntime(PlanetMeta meta, Path dir) { this.meta = meta; this.dir = dir; }
+    PlanetRuntime(PlanetMeta meta, Path dir) { this(meta,dir,q -> TerritoryBackup.query("OSM",q)); }
+    PlanetRuntime(PlanetMeta meta, Path dir, TerritoryBackup.Source source) {
+        this.meta = meta; this.dir = dir; this.importer = new ConceptImport(source);
+    }
 
     private final Map<String, Long> desktopTickets = new ConcurrentHashMap<>();
     String browserUrl(String path) throws Exception {
@@ -328,6 +332,14 @@ final class PlanetRuntime implements AutoCloseable {
             return;
         }
         if (path.equals("/connect")) { text(ex, 200, "text/html", Pages.connect(meta, origin(ex))); return; }
+        if (meta.concept() && path.equals("/concept/import")) {
+            if (!m.equals("POST") || !"1".equals(ex.getRequestHeaders().getFirst("X-Realms-Import")))
+                throw new ApiError(400,"Use the Concept Mode import button.");
+            var user = requireWrite(ex);
+            var result = importer.run(db,user.id(),query(ex).getOrDefault("bbox",""));
+            text(ex,result.status(),"application/json",Json.compact(result.body()));
+            return;
+        }
         if (path.equals("/edit")) { redirect(ex, "/edit/", null); return; }
         if (path.equals("/edit/") || path.equals("/edit/index.html")) { text(ex, 200, "text/html", Pages.editor(meta)); return; }
         if (path.startsWith("/edit/")) { staticFile(ex, Dirs.web().resolve("id"), path.substring(6)); return; }

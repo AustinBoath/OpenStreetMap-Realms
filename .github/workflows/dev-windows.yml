@@ -70,6 +70,8 @@ jobs:
           python3 build/prepare_earth.py
           python3 prepare_carto.py
           python3 -m pip install --break-system-packages playwright==1.51.0
+          java -cp "out-main:$D/lib/h2.jar" realms.ConceptTest
+          python3 concept_browser_test.py
           python3 ogf_browser_test.py
           mkdir -p "$D/carto"
           tar --exclude=.git -C carto-upstream -cf - . | tar -C "$D/carto" -xf -

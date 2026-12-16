@@ -74,9 +74,9 @@ final class PlanetManager {
 
     PlanetMeta create(String name, String type, String adminUser, String adminPass, EarthImporter.Progress progress) throws Exception {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
-        if (!type.matches("BACKUP_(OGF|OSM)_[1-9][0-9]{0,10}") && !type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !type.equals("EARTH") && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2}(_[0-3]_-?[0-9]{1,19})?)?"))
+        if (!type.matches("BACKUP_(OGF|OSM)_[1-9][0-9]{0,10}") && !type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !(type.equals("EARTH") || type.equals("concept")) && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2}(_[0-3]_-?[0-9]{1,19})?)?"))
             throw new IllegalArgumentException("Planet type " + type + " is not available yet.");
-        if (type.equals("EARTH") && !EarthImporter.available(Dirs.data().resolve("earth")))
+        if ((type.equals("EARTH") || type.equals("concept")) && !EarthImporter.available(Dirs.data().resolve("earth")))
             throw new IllegalArgumentException("The Earth data files are missing from " + Dirs.data().resolve("earth") + ".");
         Accounts.validateNewAccount(adminUser, adminPass);
         PlanetMeta p = new PlanetMeta();
@@ -88,7 +88,7 @@ final class PlanetManager {
         p.seed = new Random().nextLong();
         if (type.startsWith("RANDOM_COUNTRY_")) { String[] parts=type.split("_"); if(parts.length==6) p.seed=Long.parseLong(parts[5]); double area=Double.parseDouble(parts[2]); p.lat=parts.length>3?Double.parseDouble(parts[3]):0; p.lon=0; if(area<10||area>268000||Math.abs(p.lat)>65)throw new IllegalArgumentException("Invalid country settings"); p.zoom=(int)Math.max(5,Math.min(15,Math.round(16-Math.log(area)/Math.log(4)))); }
         if (type.startsWith("RANDOM_CONTINENTAL_")) { p.zoom = 2; }
-        if (type.equals("EARTH")) { p.lat = 20; p.lon = 10; p.zoom = 2; }
+        if ((type.equals("EARTH") || type.equals("concept"))) { p.lat = 20; p.lon = 10; p.zoom = 2; }
         Path d = dir(p.id);
         Files.createDirectories(d.resolve("db"));
         Files.createDirectories(d.resolve("tilecache"));
@@ -100,7 +100,7 @@ final class PlanetManager {
                 Accounts.User admin = new Accounts(db).create(adminUser.trim(), adminPass, "admin");
                 if (type.startsWith("BACKUP_")) TerritoryBackup.load(db,admin.id(),p,d,progress);
                 if (type.startsWith("RANDOM_")) RandomWorld.load(db, admin.id(), p.seed, type, progress);
-                if (type.equals("EARTH")) EarthImporter.load(db, admin.id(), Dirs.data().resolve("earth"), progress);
+                if ((type.equals("EARTH") || type.equals("concept"))) EarthImporter.load(db, admin.id(), Dirs.data().resolve("earth"), progress);
             }
         } catch (Exception e) {
             deleteTree(d);          // never leave a half-made planet behind
