@@ -49,20 +49,19 @@ final class Pages {
 
     static String viewer(PlanetMeta m, String userName) {
         String name = h(m.name);
-        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + name + "</title>"
-            + "<link rel=\"stylesheet\" href=\"/static/leaflet/leaflet.css\"><style>html,body{height:100%;margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif}"
-            + "#bar{height:46px;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:0 14px;background:#2e4a3b;color:#fff}"
-            + "#bar b{font-size:1.1rem}#bar a{color:#fff;text-decoration:none;background:#ffffff22;padding:6px 12px;border-radius:6px}#bar a:hover{background:#ffffff44}"
-            + "#bar .sp{flex:1}#map{height:calc(100% - 46px);background:#f2efe9}</style></head><body>"
-            + "<div id=\"bar\"><b>" + name + "</b><span class=\"sp\"></span><small id=\"carto\"></small>"
-            + "<a id=\"edit\" href=\"/edit/\">Edit with iD</a><a href=\"/connect\">JOSM / API</a>"
-            + (userName == null ? "<a href=\"/login\">Log in</a>" : "<span>" + h(userName) + "</span><a href=\"/logout\">Log out</a>")
-            + "</div><div id=\"map\"></div><script src=\"/static/leaflet/leaflet.js\"></script><script>"
+        String page;
+        try{page=java.nio.file.Files.readString(Dirs.web().resolve("ogf/index.html"));}
+        catch(java.io.IOException e){throw new IllegalStateException("OpenGeofiction website files missing",e);}
+        String account=userName==null?"<a href='/login'>Log in</a>":h(userName)+" · <a href='/logout'>Log out</a>";
+        String credits=(m.type.startsWith("BACKUP_OGF")?"© OpenGeoFiction contributors · ":m.type.startsWith("BACKUP_OSM")?"© OpenStreetMap contributors · ":"")+name;
+        String script=""
             + "var m=location.hash.match(/map=(\\d+)\\/(-?[\\d.]+)\\/(-?[\\d.]+)/);"
             + "var z=m?+m[1]:" + m.zoom + ",la=m?+m[2]:" + m.lat + ",lo=m?+m[3]:" + m.lon + ";"
-            + "var map=L.map('map',{minZoom:0,maxZoom:19,worldCopyJump:true}).setView([la,lo],z);"
-            + "var tl=L.tileLayer('/tiles/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'OpenStreetMap Carto · " + (m.type.startsWith("BACKUP_OGF")?"© OpenGeoFiction contributors · ":m.type.startsWith("BACKUP_OSM")?"© OpenStreetMap contributors · ":"") + name.replace("'", "") + "'}).addTo(map);"
-            + "function cartoStatus(){fetch('/carto-status',{cache:'no-store'}).then(r=>r.text()).then(t=>{document.getElementById('carto').textContent=t;}).catch(()=>{});}cartoStatus();setInterval(cartoStatus,3000);"
+            + "var map=new L.OSM.Map('map',{minZoom:0,maxZoom:19,zoomControl:false,worldCopyJump:true}).setView([la,lo],z);"
+            + "map.updateLayers('B');L.OSM.zoom().addTo(map);var tl=map.baseLayers[0];"
+            + "const retry=document.getElementById('retry');retry.onclick=async()=>{await fetch('/carto-retry',{method:'POST',headers:{'X-Realms-Retry':'1'}});retry.hidden=true;tl.redraw()};"
+            + "function cartoStatus(){fetch('/carto-status',{cache:'no-store'}).then(r=>r.json()).then(s=>{document.getElementById('carto').textContent=s.message;retry.hidden=!s.failed;}).catch(()=>{});}cartoStatus();setInterval(cartoStatus,2000);"
+            + "document.getElementById('export_tab').onclick=function(e){const b=map.getBounds();if((b.getNorth()-b.getSouth())*(b.getEast()-b.getWest())>0.25){e.preventDefault();alert('Zoom in to export a smaller area.');return}this.href='/api/0.6/map?bbox='+b.toBBoxString()};"
             + "fetch('/mods.json').then(r=>r.json()).then(mods=>{if(!mods.length)return;const controls=L.control.layers().addTo(map);"
             + "for(const mod of mods){const style={color:mod.color,weight:3,fillOpacity:.24};"
             + "const layer=L.geoJSON(mod.overlay,{style:()=>style,pointToLayer:(_,p)=>L.circleMarker(p,{...style,radius:7,fillOpacity:.85}),"
@@ -73,7 +72,9 @@ final class Pages {
             + "L.control.scale({maxWidth:160,metric:true,imperial:true}).addTo(map);"
             + "map.on('moveend',sync);sync();var tv=null;"
             + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){tl.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
-            + "</script></body></html>";
+            ;
+        return page.replace("@@SCRIPT@@",script).replace("@@CREDITS@@",credits)
+            .replace("@@ACCOUNT@@",account).replace("@@PLANET@@",name);
     }
 
     /** The iD editor page, wired to this planet. */

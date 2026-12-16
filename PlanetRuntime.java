@@ -46,7 +46,10 @@ final class PlanetRuntime implements AutoCloseable {
     void start() throws Exception {
         db = new GeoDb(dir.resolve("db"));
         acc = new Accounts(db);
-        tiles = new CartoRenderer(db, meta, dir);
+        tiles = new CartoRenderer(db, meta, dir,()->{
+            tileVersion.incrementAndGet();
+            synchronized(tileWait){tileWait.notifyAll();}
+        });
         Path cache = dir.resolve("tilecache");
         Files.createDirectories(cache);
         String stamp = Files.exists(cache.resolve(".version")) ? Files.readString(cache.resolve(".version")).trim() : "";
@@ -287,9 +290,24 @@ final class PlanetRuntime implements AutoCloseable {
             text(ex,200,"application/json",Mods.layers(meta.id));
             return;
         }
+        if(path.equals("/carto-retry")&&m.equals("POST")){
+            requireRead(ex);
+            if(!"1".equals(ex.getRequestHeaders().getFirst("X-Realms-Retry")))throw new ApiError(403,"Local request required");
+            tiles.retry();text(ex,200,"text/plain","OK");return;
+        }
+        if(path.equals("/history")){
+            requireRead(ex);
+            StringBuilder page=new StringBuilder("<div class=card><a href='/'>Back to map</a><h1>Recent changes</h1>");
+            try(var c=db.conn();var statement=c.createStatement();var rows=statement.executeQuery("SELECT id,changes,created FROM changesets ORDER BY id DESC LIMIT 100")){
+                while(rows.next())page.append("<p><a href='/changeset/").append(rows.getLong(1)).append("'>#").append(rows.getLong(1))
+                    .append("</a> · ").append(rows.getLong(2)).append(" changes · ").append(Osm.ts(rows.getLong(3))).append("</p>");
+            }
+            text(ex,200,"text/html",Pages.page("History",page.append("</div>").toString()));return;
+        }
+        if(path.startsWith("/static/ogf/")){staticFile(ex,Dirs.web().resolve("ogf"),path.substring("/static/ogf/".length()));return;}
         if (path.equals("/carto-status")) {
             requireRead(ex);
-            send(ex,200,"text/plain; charset=utf-8",tiles.status.getBytes(StandardCharsets.UTF_8));
+            text(ex,200,"application/json",Json.compact(Map.of("message",tiles.status,"failed",tiles.failed)));
             return;
         }
         if (path.startsWith("/tiles/")) { tile(ex, path); return; }
@@ -355,7 +373,13 @@ final class PlanetRuntime implements AutoCloseable {
         } catch (IOException e) { data = null; etag = null; }
         if (data == null) {
             long v = db.dataVersion.get();
-            data = tiles.render(z, x, y);
+            var rendered=tiles.tile(z,x,y);
+            data=rendered.data();
+            ex.getResponseHeaders().set("X-Realms-Renderer",rendered.carto()?"mapnik":"local-preview");
+            if(!rendered.carto()){
+                send(ex,200,"image/png",data);
+                return;
+            }
             etag = null;
             if (db.dataVersion.get() == v) {      // only cache if nothing was saved while we were drawing
                 try {

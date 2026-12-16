@@ -17,10 +17,21 @@ final class CartoRenderer implements AutoCloseable {
     private volatile boolean closed;
     private DataInputStream in;
     private BufferedWriter out;
-    private long version=-1, retryAfter;
-    volatile String status="Starting OpenStreetMap Carto…";
+    private volatile long version=-1, retryAfter;
+    private final java.util.concurrent.atomic.AtomicBoolean warming=new java.util.concurrent.atomic.AtomicBoolean();
+    private final TileRenderer preview;
+    private final Runnable ready;
+    private String dockerExe="docker";
+    volatile String status="OpenStreetMap Carto · Local cache";
 
-    CartoRenderer(GeoDb db,PlanetMeta meta,Path dir){
+    CartoRenderer(GeoDb db,PlanetMeta meta,Path dir,Runnable ready){
+        this.ready=ready;
+        preview=new TileRenderer(db,meta);
+        String programs=System.getenv("ProgramFiles");
+        if(programs!=null){
+            Path cli=Path.of(programs,"Docker","Docker","resources","bin","docker.exe");
+            if(Files.isRegularFile(cli))dockerExe=cli.toString();
+        }
         this.db=db;
         ocean=meta.isOceanWorld();
         log=dir.resolve("carto.log").toFile();
@@ -28,18 +39,25 @@ final class CartoRenderer implements AutoCloseable {
 
     private ProcessBuilder docker(String... args){
         var cmd=new ArrayList<String>();
-        cmd.add("docker");
+        cmd.add(dockerExe);
         Collections.addAll(cmd,args);
         return new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.appendTo(log));
     }
 
     private void start() throws Exception {
         if(!Files.isRegularFile(STYLE.resolve("project.xml"))) throw new IOException("Missing Carto XML");
-        status="Checking Docker Desktop…";
+        status="Local preview · Checking Docker Desktop…";
+        Process info;
+        try{info=docker("info","--format","{{.OSType}}").start();}
+        catch(IOException e){throw new IOException("Docker CLI missing. Install Docker Desktop for Carto.",e);}
+        if(!info.waitFor(15,TimeUnit.SECONDS)){info.destroyForcibly();throw new IOException("Docker did not respond.");}
+        if(info.exitValue()!=0)throw new IOException("Docker engine is offline. Start Docker Desktop for Carto.");
+        if(!new String(info.getInputStream().readAllBytes(),StandardCharsets.UTF_8).trim().equals("linux"))
+            throw new IOException("Switch Docker Desktop to Linux containers.");
         Process inspect=docker("image","inspect",IMAGE).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         if(!inspect.waitFor(20,TimeUnit.SECONDS)){inspect.destroyForcibly();throw new IOException("Docker timeout");}
         if(inspect.exitValue()!=0){
-            status="Preparing Mapnik and PostGIS for first use. This may take several minutes…";
+            status="Local preview · Preparing Mapnik and PostGIS for first use. This may take several minutes…";
             Process build=docker("build","-t",IMAGE,STYLE.resolve("renderer").toString())
                 .redirectOutput(ProcessBuilder.Redirect.appendTo(log)).start();
             if(!build.waitFor(20,TimeUnit.MINUTES)){build.destroyForcibly();throw new IOException("Build timed out");}
@@ -87,13 +105,33 @@ final class CartoRenderer implements AutoCloseable {
         throw new IOException("Invalid worker response");
     }
 
-    synchronized byte[] render(int z,int x,int y) throws Exception {
+    record Tile(byte[] data,boolean carto){}
+    volatile boolean failed;
+    void retry(){retryAfter=0;failed=false;}
+
+    // Serve an uncached preview during first-time setup. Never put it in the Carto cache.
+    Tile tile(int z,int x,int y)throws Exception{
+        if(version==db.dataVersion.get()&&worker!=null&&worker.isAlive()&&!failed){
+            try{return new Tile(render(z,x,y),true);}
+            catch(ApiError ignored){ /* reported by /carto-status */ }
+        }
+        if(!closed&&System.currentTimeMillis()>=retryAfter&&warming.compareAndSet(false,true)){
+            Thread.startVirtualThread(()->{
+                try{render(z,x,y);if(!closed)ready.run();}
+                catch(Exception e){if(!closed)System.err.println(e);}
+                finally{warming.set(false);}
+            });
+        }
+        return new Tile(preview.render(z,x,y),false);
+    }
+
+    private synchronized byte[] render(int z,int x,int y) throws Exception {
         if(closed||System.currentTimeMillis()<retryAfter)throw new ApiError(503,status);
         try{
             if(worker==null||!worker.isAlive())start();
             long current=db.dataVersion.get();
             if(version!=current){
-                status="Importing this planet into PostGIS…";
+                status="Local preview · Loading planet into Carto…";
                 out.write(ocean?"load 1\n":"load 0\n");
                 snapshot(db,out);
                 out.flush();
@@ -106,12 +144,15 @@ final class CartoRenderer implements AutoCloseable {
             if(length<8||length>4000000)throw new IOException("Invalid PNG length");
             byte[] png=new byte[length];
             in.readFully(png);
+            failed=false;
             status="OpenStreetMap Carto 5.9.0 · Mapnik";
             return png;
         }catch(Exception e){
             if(worker!=null)worker.destroy();
-            retryAfter=System.currentTimeMillis()+15000;
-            status="Carto unavailable. Start Docker Desktop in Linux container mode and reload. See carto.log.";
+            retryAfter=System.currentTimeMillis()+60000;
+            failed=true;
+            version=-1;
+            status="Local preview · "+(e instanceof EOFException?"Mapnik stopped. Check this planet’s carto.log.":e.getMessage());
             try(var writer=new PrintStream(new FileOutputStream(log,true))){e.printStackTrace(writer);}
             throw new ApiError(503,status);
         }

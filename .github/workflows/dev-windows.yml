@@ -32,8 +32,11 @@ jobs:
           jar --create --file "$D/lib/realms-1.3.0.jar" --main-class realms.Main -C out-main .
           cp prepare_web.py prepare_earth.py build/
           python3 build/prepare_web.py
+          python3 prepare_ogf.py
           python3 build/prepare_earth.py
           python3 prepare_carto.py
+          python3 -m pip install --break-system-packages playwright==1.51.0
+          python3 ogf_browser_test.py
           mkdir -p "$D/carto"
           tar --exclude=.git -C carto-upstream -cf - . | tar -C "$D/carto" -xf -
           cp -r web data "$D/"

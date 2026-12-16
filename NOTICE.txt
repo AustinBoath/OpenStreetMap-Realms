@@ -14,3 +14,8 @@ https://github.com/openstreetmap-carto/openstreetmap-carto
 Local rendering uses Mapnik, PostgreSQL, PostGIS and osm2pgsql in a Debian container.
 Territory data © OpenGeoFiction contributors or © OpenStreetMap contributors, as selected.
 Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+
+OpenGeofiction website, desktop map adaptation (GPL, see web/ogf/LICENSE.txt)
+https://github.com/geofictician/opengeofiction-website/tree/547ff61efcbf8c0b72acd6165eeeb289ad91f099
+Corresponding integration source and build scripts https://github.com/AustinBoath/OpenStreetMap-Realms
+Bootstrap 4.5.3 (MIT, see web/ogf/bootstrap-license.txt)

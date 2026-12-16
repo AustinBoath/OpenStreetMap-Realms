@@ -11,8 +11,8 @@ xml=b"""<osm version="0.6">
 <way id="8"><nd ref="5"/><nd ref="6"/><tag k="highway" v="motorway"/><tag k="name" v="Test"/></way>
 </osm>
 """
-subprocess.run(['docker','build','-t','realms-carto:5.9.0',str(root/'renderer')],check=True)
-data=subprocess.check_output(['docker','run','--rm','-i','--network=none','-v',str(root)+':/style:ro','realms-carto:5.9.0'],
+subprocess.run(['docker','build','-t','realms-carto:5.9.0-r1',str(root/'renderer')],check=True)
+data=subprocess.check_output(['docker','run','--rm','-i','--network=none','-v',str(root)+':/style:ro','realms-carto:5.9.0-r1'],
     input=b'load 1\n'+xml+b'17 65536 65535\n17 65535 65535\n17 65544 65528\nload 1\n'+xml.replace(b'motorway',b'residential')+b'17 65536 65535\n')
 import io
 stream=io.BytesIO(data)

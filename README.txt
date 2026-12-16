@@ -1,10 +1,10 @@
 OpenStreetMap Realms 1.4.0
 ==========================
 Create your own map worlds ("planets") on your own computer, draw them in a browser, and see them rendered live.
-Windows tile rendering requires Docker Desktop in Linux container mode. Allow internet access for the first map start.
+The map opens immediately with a local preview. Full Carto rendering uses Docker Desktop in Linux container mode.
 
 HOW TO USE
-  1. Run OpenStreetMap-Realms-Setup.exe once. Start Docker Desktop before opening a map.
+  1. Run OpenStreetMap-Realms-Setup.exe once. Start Docker Desktop for full OpenStreetMap Carto rendering.
   2. Double-click OpenStreetMap-Realms.exe.
   3. Click "New planet...", choose a name, type and administrator login (no email needed).
   4. Select the planet and click "Open" (or double-click it). Your browser shows the planet's map.
@@ -52,3 +52,12 @@ MODS
   Open Mods beside Check for updates. Choose Developers · Learn more for a working starter.
   Community mods are third-party creations. Back up planets and install from trusted sources.
   Imported mods start disabled. Enable one, then close the menu and reload any open map.
+
+LOCAL OPENGEOFICTION WEBSITE
+  Map in browser opens the packaged OpenGeofiction map view. The desktop adapter uses the
+  upstream page templates, Bootstrap styles, Leaflet map class and zoom controls with the
+  local Realms API, editor and accounts. It does not run the public Rails community services.
+  Export saves the current view as OSM XML. Zoom in for large areas.
+  During setup or if Docker is absent, a labelled local preview keeps the planet usable.
+  Retry Carto after starting Docker Desktop. Allow network access for the first image build.
+  Realms switches to Mapnik automatically when ready. The preview never enters the Carto cache.
