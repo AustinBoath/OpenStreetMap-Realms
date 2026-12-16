@@ -211,13 +211,8 @@ final class Launcher extends JFrame {
             try {
                 String chosen = type.getSelectedIndex() == 0 ? "SANDBOX" : type.getSelectedIndex() == 1 ? "ENDLESS_OCEAN" : "EARTH";
                 if(type.getSelectedIndex()==3){
-                    String[] modes={"Continental","Single Country"};
-                    Object mode=JOptionPane.showInputDialog(this,"Generation mode","Random world",JOptionPane.PLAIN_MESSAGE,null,modes,modes[0]);
-                    if(mode==null)return;
-                    String[] sizes=mode.equals("Continental")?new String[]{"4","5","6","7","8"}:new String[]{"10","54","735","2040","10000","36000","84400","103000","268000"};
-                    Object size=JOptionPane.showInputDialog(this,mode.equals("Continental")?"Continents":"Island area (km²)","Random world",JOptionPane.PLAIN_MESSAGE,null,sizes,sizes[2]);
-                    if(size==null)return;
-                    chosen=(mode.equals("Continental")?"RANDOM_CONTINENTAL_":"RANDOM_COUNTRY_")+size;
+                    chosen=WorldDesigner.show(this);
+                    if(chosen==null)return;
                 }
                 final String t=chosen;
                 String n = name.getText(), u = user.getText(), pw = new String(p1.getPassword());
