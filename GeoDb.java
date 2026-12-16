@@ -848,6 +848,18 @@ final class GeoDb implements AutoCloseable {
             wnIns = c.prepareStatement("INSERT INTO way_nodes(way_id,seq,node_id) VALUES(?,?,?)");
         }
 
+        // Fresh territory worlds preserve external ids, including cyclic relation references.
+        final Set<Long> importedWays=new HashSet<>();
+        void original(Elem e)throws SQLException{
+            e.uid=uid;e.changeset=cs;e.ts=ts;
+            insertCurrent(c,e);
+            insertHistory(c,e);
+            if(e.type=='w')importedWays.add(e.id);
+            if(importedWays.size()>=1000){recomputeBoxes(c,importedWays);importedWays.clear();}
+            next[e.type=='n'?0:e.type=='w'?1:2].accumulateAndGet(e.id,Math::max);
+            if(e.type=='n')nodes++;else ways++;
+        }
+
         long node(int lat, int lon, Map<String, String> tags) throws SQLException {
             long id = next[0].incrementAndGet();
             String t = encTags(tags);
@@ -902,6 +914,7 @@ final class GeoDb implements AutoCloseable {
                     Bulk b = new Bulk(c, uid, cs);
                     loader.run(b);
                     b.flush();
+                    recomputeBoxes(c,b.importedWays);
                     try (PreparedStatement p = c.prepareStatement("INSERT INTO changesets(id,uid,created,closed,open,tags,minlat,minlon,maxlat,maxlon,changes) VALUES(?,?,?,?,FALSE,?,-900000000,-1800000000,900000000,1800000000,?)")) {
                         p.setLong(1, cs); p.setLong(2, uid); p.setLong(3, now()); p.setLong(4, now());
                         p.setString(5, encTags(new LinkedHashMap<>(Map.of("comment", comment, "created_by", Version.GENERATOR)))); p.setInt(6, (int) Math.min(Integer.MAX_VALUE, b.nodes + b.ways));

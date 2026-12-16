@@ -1,10 +1,10 @@
-OpenStreetMap Realms 1.3.0
+OpenStreetMap Realms 1.4.0
 ==========================
 Create your own map worlds ("planets") on your own computer, draw them in a browser, and see them rendered live.
-Everything is in this one folder: no Docker, no database setup, no terminal.
+Windows tile rendering requires Docker Desktop in Linux container mode. Allow internet access for the first map start.
 
 HOW TO USE
-  1. Extract this whole folder anywhere (keep the files together).
+  1. Run OpenStreetMap-Realms-Setup.exe once. Start Docker Desktop before opening a map.
   2. Double-click OpenStreetMap-Realms.exe.
   3. Click "New planet...", choose a name, type and administrator login (no email needed).
   4. Select the planet and click "Open" (or double-click it). Your browser shows the planet's map.
@@ -15,7 +15,7 @@ WHERE YOUR DATA LIVES
   %APPDATA%\OpenStreetMap Realms\planets\<planet>\   (database, settings, tile cache, backups)
   This is outside the program folder on purpose: updating or deleting the program never touches your planets.
 
-WHAT WORKS IN THIS VERSION (1.3.0)
+WHAT WORKS IN THIS VERSION (1.4.0)
   - Planet types: Sandbox (endless land), Endless ocean (draw coastlines to make land) and Earth (real land, lakes, rivers,
     borders, country names and cities from Natural Earth - ready to edit, ~10 seconds to create)
   - Map tiles update right after every save (or once a minute - choose per planet in Manage > Planet settings)
@@ -26,14 +26,24 @@ WHAT WORKS IN THIS VERSION (1.3.0)
   - Roles (admin, moderator, mapper, viewer), private / public / open access, optional self-registration
   - Planets are local to this computer (localhost only)
 
-NOT YET IMPLEMENTED (so don't expect it)
-  Random / Imported planet types, OSM XML import/export, multiple installed engine versions and in-app updates,
-  Realms (remote hosting / sharing), a user-administration web page (use Manage > Users in the launcher),
-  LAN access, the exact OpenStreetMap Carto style (tiles use a Carto-inspired Java renderer).
+UPDATES
+  The launcher checks at startup. Check for updates in the header also works on demand.
+  After downloading, close running planets and exit Realms before continuing through Setup.
+  The installer is unsigned. The updater verifies the SHA-256 published by GitHub.
 
-If the program does not start, look at %APPDATA%\OpenStreetMap Realms\launcher.log
-Windows may warn that the exe is unsigned: choose "More info" > "Run anyway".
+TERRITORY BACKUPS
+  Choose New planet > OpenGeoFiction Backup / OpenStreetMap. Click the browser map.
+  Pick an indexed administrative boundary and check the outline. Back up territory starts a local copy.
+  Large sections split automatically. Public servers may rate-limit or refuse very large imports.
+  Keep Realms open until completion. Failed downloads must be started again.
+  The planet has an editable database, a compressed source.jsonl.gz with original metadata,
+  and a named original-territory snapshot under Manage > Restore from backup.
+  Copy that snapshot somewhere safe before deleting the local planet. No upload to the source occurs.
+  Snapshots contain current map objects and dependencies, not historical versions or accounts.
+  Cross-border dependencies can extend beyond the outline. Unclosed coastlines in extracts
+  do not define a complete ocean, so territory extracts use a land background.
 
-UPGRADING FROM 1.2.0
-  Extract 1.3.0 anywhere and run it. Your planets are found automatically (they live in %APPDATA%). The first time a 1.2.0 planet is
-  opened, 1.3.0 saves a backup named "before-engine-1-3-0" in that planet's backups folder, then opens it normally.
+MAPS
+  Mapnik renders the bundled OpenStreetMap Carto style using local PostGIS and osm2pgsql.
+  After first setup the renderer runs locally without a network connection. Re-import after saves
+  may take time for large planets. Check carto.log in the planet folder if rendering fails.

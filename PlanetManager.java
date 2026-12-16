@@ -74,7 +74,7 @@ final class PlanetManager {
 
     PlanetMeta create(String name, String type, String adminUser, String adminPass, EarthImporter.Progress progress) throws Exception {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
-        if (!type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !type.equals("EARTH") && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2}(_[0-3]_-?[0-9]{1,19})?)?"))
+        if (!type.matches("BACKUP_(OGF|OSM)_[1-9][0-9]{0,10}") && !type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !type.equals("EARTH") && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2}(_[0-3]_-?[0-9]{1,19})?)?"))
             throw new IllegalArgumentException("Planet type " + type + " is not available yet.");
         if (type.equals("EARTH") && !EarthImporter.available(Dirs.data().resolve("earth")))
             throw new IllegalArgumentException("The Earth data files are missing from " + Dirs.data().resolve("earth") + ".");
@@ -98,6 +98,7 @@ final class PlanetManager {
         try {
             try (GeoDb db = new GeoDb(d.resolve("db"))) {
                 Accounts.User admin = new Accounts(db).create(adminUser.trim(), adminPass, "admin");
+                if (type.startsWith("BACKUP_")) TerritoryBackup.load(db,admin.id(),p,d,progress);
                 if (type.startsWith("RANDOM_")) RandomWorld.load(db, admin.id(), p.seed, type, progress);
                 if (type.equals("EARTH")) EarthImporter.load(db, admin.id(), Dirs.data().resolve("earth"), progress);
             }
@@ -105,6 +106,7 @@ final class PlanetManager {
             deleteTree(d);          // never leave a half-made planet behind
             throw e;
         }
+        if(type.startsWith("BACKUP_"))backup(p.id,"original-territory");
         return p;
     }
 

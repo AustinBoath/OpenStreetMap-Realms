@@ -1,4 +1,4 @@
-OpenStreetMap Realms 1.3.0 - third-party components
+OpenStreetMap Realms 1.4.0 - third-party components
 ====================================================
 Bundled iD editor 2.42.3 (ISC licence) - https://github.com/openstreetmap/iD  - modified: connects to the local planet,
     imagery list replaced with the planet's own tiles, external services removed, save-flow wording changed.
@@ -9,10 +9,8 @@ Eclipse Temurin 21 JRE (GPL-2.0 with Classpath Exception) - https://adoptium.net
 
 Natural Earth 1:50m vector data (public domain) - https://www.naturalearthdata.com - used by the Earth planet type (folder "data/earth").
 
-Map style: tile colours follow the look of OpenStreetMap Carto (https://github.com/gravitystorm/openstreetmap-carto).
-The renderer is original Java code, not OpenStreetMap Carto or Mapnik itself.
-
-No OpenStreetMap data is included. A planet contains only what its users map. If you import OpenStreetMap data into a
-planet in a future version, that data is under the ODbL (https://opendatacommons.org/licenses/odbl/) and attribution
-to "OpenStreetMap contributors" is required.
-Full licence texts are in the "licenses" folder.
+OpenStreetMap Carto v5.9.0 (see carto/LICENSE.txt)
+https://github.com/openstreetmap-carto/openstreetmap-carto
+Local rendering uses Mapnik, PostgreSQL, PostGIS and osm2pgsql in a Debian container.
+Territory data © OpenGeoFiction contributors or © OpenStreetMap contributors, as selected.
+Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/

@@ -61,7 +61,7 @@ final class Pages {
             + "var m=location.hash.match(/map=(\\d+)\\/(-?[\\d.]+)\\/(-?[\\d.]+)/);"
             + "var z=m?+m[1]:" + m.zoom + ",la=m?+m[2]:" + m.lat + ",lo=m?+m[3]:" + m.lon + ";"
             + "var map=L.map('map',{minZoom:0,maxZoom:19,worldCopyJump:true}).setView([la,lo],z);"
-            + "var tl=L.tileLayer('/tiles/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'OpenStreetMap Carto · " + name.replace("'", "") + "'}).addTo(map);"
+            + "var tl=L.tileLayer('/tiles/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'OpenStreetMap Carto · " + (m.type.startsWith("BACKUP_OGF")?"© OpenGeoFiction contributors · ":m.type.startsWith("BACKUP_OSM")?"© OpenStreetMap contributors · ":"") + name.replace("'", "") + "'}).addTo(map);"
             + "function cartoStatus(){fetch('/carto-status',{cache:'no-store'}).then(r=>r.text()).then(t=>{document.getElementById('carto').textContent=t;}).catch(()=>{});}cartoStatus();setInterval(cartoStatus,3000);"
             + "function sync(){var c=map.getCenter(),zz=map.getZoom();history.replaceState(null,'','#map='+zz+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5));"
             + "document.getElementById('edit').href='/edit/#map='+Math.max(zz,16)+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5);}"

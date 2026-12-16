@@ -27,12 +27,40 @@ final class Launcher extends JFrame {
     private final com.sun.management.OperatingSystemMXBean os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
 
     Launcher() {
-        super(Version.NAME + " " + Version.APP);
+        super(Version.NAME);
+        Color pine=new Color(30,72,61), cream=new Color(248,245,235);
+        Font ui=new Font("Segoe UI",Font.PLAIN,14);
+        Path icon=Dirs.web().resolveSibling("realms.png");
+        if(Files.isRegularFile(icon)) setIconImage(new ImageIcon(icon.toString()).getImage());
+        JPanel north=new JPanel(new BorderLayout());
+        JPanel mast=new JPanel(new BorderLayout(16,0));
+        mast.setBackground(pine);
+        mast.setBorder(BorderFactory.createEmptyBorder(18,22,18,22));
+        JLabel title=new JLabel(Version.NAME);
+        title.setForeground(cream);
+        title.setFont(ui.deriveFont(Font.BOLD,25f));
+        if(getIconImage()!=null) title.setIcon(new ImageIcon(getIconImage().getScaledInstance(40,40,Image.SCALE_SMOOTH)));
+        title.setIconTextGap(12);
+        mast.add(title);
+        JPanel actions=new JPanel(new FlowLayout(FlowLayout.RIGHT,12,2));
+        actions.setOpaque(false);
+        JLabel build=new JLabel(Updater.installed());
+        build.setForeground(cream);
+        actions.add(build);
+        JButton update=button("Check for updates",new Color(255,198,106),pine);
+        update.addActionListener(e->Updater.check(this,update));
+        actions.add(update);
+        mast.add(actions,BorderLayout.EAST);
+        north.add(mast,BorderLayout.NORTH);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        setSize(1040, 560);
+        setSize(1130, 655);
+        setMinimumSize(new Dimension(900,490));
         setLocationRelativeTo(null);
         JToolBar tb = new JToolBar();
         tb.setFloatable(false);
+        tb.setBackground(cream);
+        tb.setBorder(BorderFactory.createEmptyBorder(12,14,12,14));
+        tb.setLayout(new FlowLayout(FlowLayout.LEFT,4,0));
         add(tb, "New planet...", e -> newPlanet());
         add(tb, "Open", e -> act(this::openPlanet, true));
         add(tb, "Close", e -> act(this::closePlanet, false));
@@ -42,7 +70,7 @@ final class Launcher extends JFrame {
         add(tb, "Edit with iD", e -> browse("/edit/"));
         add(tb, "JOSM / API info", e -> browse("/connect"));
         tb.addSeparator();
-        JButton more = new JButton("Manage \u25BE");
+        JButton more = button("Manage \u25BE",pine,cream);
         JPopupMenu pop = new JPopupMenu();
         item(pop, "Planet settings...", this::settings);
         item(pop, "Users...", this::users);
@@ -59,9 +87,19 @@ final class Launcher extends JFrame {
         item(pop, "Show planet folder", this::openFolder);
         more.addActionListener(e -> pop.show(more, 0, more.getHeight()));
         tb.add(more);
-        getContentPane().add(tb, BorderLayout.NORTH);
+        north.add(tb,BorderLayout.SOUTH);
+        getContentPane().add(north, BorderLayout.NORTH);
+        table.setFont(ui);
+        table.setShowGrid(false);
+        table.setSelectionBackground(new Color(212,232,216));
+        table.setSelectionForeground(pine);
+        table.setForeground(pine);
+        table.setBackground(new Color(255,254,249));
+        table.getTableHeader().setFont(ui.deriveFont(Font.BOLD));
+        table.getTableHeader().setPreferredSize(new Dimension(0,36));
+        table.setIntercellSpacing(new Dimension(10,0));
 
-        table.setRowHeight(26);
+        table.setRowHeight(40);
         int[] w = {170, 150, 70, 160, 70, 70};
         for (int i = 0; i < w.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(w[i]);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -71,13 +109,22 @@ final class Launcher extends JFrame {
             @Override public void mouseClicked(MouseEvent e) { if (e.getClickCount() == 2) act(Launcher.this::playPlanet, true); }
         });
         details.setEditable(false);
-        details.setMargin(new Insets(10, 12, 10, 12));
+        details.setMargin(new Insets(20,20,20,20));
+        details.setBackground(cream);
+        details.setForeground(pine);
+        details.setLineWrap(true);
+        details.setWrapStyleWord(true);
         details.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(table), new JScrollPane(details));
-        split.setResizeWeight(0.68);
+        split.setResizeWeight(0.65);
+        split.setDividerLocation(685);
+        split.setBorder(BorderFactory.createEmptyBorder(0,14,0,14));
+        split.setBackground(cream);
         getContentPane().add(split, BorderLayout.CENTER);
         JPanel south = new JPanel(new BorderLayout());
-        south.setBorder(BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        south.setBackground(cream);
+        sys.setForeground(pine);
+        south.setBorder(BorderFactory.createEmptyBorder(12,20,12,20));
         south.add(status, BorderLayout.WEST);
         south.add(sys, BorderLayout.EAST);
         getContentPane().add(south, BorderLayout.SOUTH);
@@ -89,7 +136,26 @@ final class Launcher extends JFrame {
     }
 
     // ------------------------------------------------------------------ small helpers
-    private void add(JToolBar tb, String text, ActionListener l) { JButton b = new JButton(text); b.addActionListener(l); tb.add(b); }
+    private void add(JToolBar tb, String text, ActionListener l) { JButton b = button(text,text.startsWith("New")?new Color(237,177,93):new Color(236,231,215),new Color(28,64,53)); b.addActionListener(l); tb.add(b); }
+
+    static JButton button(String text,Color bg,Color fg){
+        JButton b=new JButton(text){
+            protected void paintComponent(Graphics g){
+                Graphics2D g2=(Graphics2D)g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(getModel().isRollover()?bg.darker():bg);
+                g2.fillRoundRect(0,0,getWidth(),getHeight(),14,14);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        b.setContentAreaFilled(false);
+        b.setRolloverEnabled(true);
+        b.setForeground(fg);
+        b.setFont(new Font("Segoe UI",Font.BOLD,13));
+        b.setBorder(BorderFactory.createEmptyBorder(9,11,9,11));
+        return b;
+    }
 
     private void item(JPopupMenu m, String text, Runnable r) { JMenuItem i = new JMenuItem(text); i.addActionListener(e -> act(r, false)); m.add(i); }
 
@@ -156,7 +222,7 @@ final class Launcher extends JFrame {
         showDetails();
     }
 
-    private static String label(String t) { return t.equals("SANDBOX") ? "Sandbox (endless land)" : t.equals("ENDLESS_OCEAN") ? "Endless ocean" : t.equals("EARTH") ? "Earth (Natural Earth data)" : t; }
+    private static String label(String t) { if(t.startsWith("RANDOM_COUNTRY"))return "Single country"; if(t.startsWith("RANDOM_CONTINENTAL"))return "Continental world"; if(t.startsWith("BACKUP_"))return t.startsWith("BACKUP_OGF")?"OGF backup":"OSM backup"; return t.equals("SANDBOX") ? "Sandbox (endless land)" : t.equals("ENDLESS_OCEAN") ? "Endless ocean" : t.equals("EARTH") ? "Earth (Natural Earth data)" : t; }
 
     private void showDetails() {
         int i = table.getSelectedRow();
@@ -198,7 +264,7 @@ final class Launcher extends JFrame {
     private void newPlanet() {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
         JPasswordField p1 = new JPasswordField("1234",24), p2 = new JPasswordField("1234",24);
-        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world"});
+        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap"});
         JPanel pn = new JPanel(new GridLayout(0, 1, 4, 4));
         pn.add(new JLabel("Planet name")); pn.add(name);
         pn.add(new JLabel("World type")); pn.add(type);
@@ -212,6 +278,10 @@ final class Launcher extends JFrame {
                 String chosen = type.getSelectedIndex() == 0 ? "SANDBOX" : type.getSelectedIndex() == 1 ? "ENDLESS_OCEAN" : "EARTH";
                 if(type.getSelectedIndex()==3){
                     chosen=WorldDesigner.show(this);
+                    if(chosen==null)return;
+                }
+                if(type.getSelectedIndex()==4){
+                    try{chosen=TerritoryPicker.show(this);}catch(Exception ex){error("Could not open territory picker",ex);return;}
                     if(chosen==null)return;
                 }
                 final String t=chosen;

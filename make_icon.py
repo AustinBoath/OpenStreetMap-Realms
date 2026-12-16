@@ -10,3 +10,4 @@ d.ellipse((151,151,231,231),fill="#f7b955",outline="white",width=5)
 d.line((191,169,191,213),fill="#164e63",width=7)
 d.line((169,191,213,191),fill="#164e63",width=7)
 im.save("realms.ico",sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])
+im.save("dist/OpenStreetMap-Realms/realms.png") if __import__("os").path.isdir("dist/OpenStreetMap-Realms") else None
