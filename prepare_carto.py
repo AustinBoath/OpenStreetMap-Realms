@@ -10,3 +10,8 @@ commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=dest,text=True).st
 with (dest/"project.xml").open("w") as out:
     subprocess.run(["npx","--yes","--package=carto@1.2.0","carto","-a","3.0.22","project.mml"],cwd=dest,stdout=out,check=True)
 print("Official OSM Carto compiled:",commit)
+
+import shutil
+shutil.copytree(root/"renderer",dest/"renderer",dirs_exist_ok=True)
+if __import__('os').environ.get("GITHUB_ACTIONS")=="true":
+    subprocess.run(["python3","renderer/smoke.py",str(dest)],check=True)

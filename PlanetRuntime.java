@@ -17,7 +17,7 @@ final class PlanetRuntime implements AutoCloseable {
     final Path dir;
     GeoDb db;
     Accounts acc;
-    TileRenderer tiles;
+    CartoRenderer tiles;
     private HttpServer http;
     private ExecutorService pool;
     volatile long startedAt;
@@ -46,11 +46,11 @@ final class PlanetRuntime implements AutoCloseable {
     void start() throws Exception {
         db = new GeoDb(dir.resolve("db"));
         acc = new Accounts(db);
-        tiles = new TileRenderer(db, meta);
+        tiles = new CartoRenderer(db, meta, dir);
         Path cache = dir.resolve("tilecache");
         Files.createDirectories(cache);
         String stamp = Files.exists(cache.resolve(".version")) ? Files.readString(cache.resolve(".version")).trim() : "";
-        if (!stamp.equals(String.valueOf(db.dataVersion.get()))) wipeCache();
+        if (!stamp.equals("carto-5.9.0-"+db.dataVersion.get())) wipeCache();
         db.onChange.add(this::changed);
         if (meta.tileUpdate.equals("MINUTE")) {
             flusher = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "tile-flush-" + meta.id); t.setDaemon(true); return t; });
@@ -74,7 +74,7 @@ final class PlanetRuntime implements AutoCloseable {
         Path cache = dir.resolve("tilecache");
         PlanetManager.deleteTree(cache);
         Files.createDirectories(cache);
-        Files.writeString(cache.resolve(".version"), String.valueOf(db.dataVersion.get()));
+        Files.writeString(cache.resolve(".version"), "carto-5.9.0-"+db.dataVersion.get());
     }
 
     /** A save was committed. INSTANT: drop the affected tiles now. MINUTE: remember it and apply on the next flush. */
@@ -99,7 +99,7 @@ final class PlanetRuntime implements AutoCloseable {
     private synchronized void invalidate(GeoDb.Dirty d) {
         try {
             Path cache = dir.resolve("tilecache");
-            if (d.all || d.rects.size() > 500) wipeCache();
+            if (d.all || d.rects.size() > 500 || meta.isOceanWorld()) wipeCache();
             else {
                 for (int z = 0; z <= 19; z++) {
                     int max = (1 << z) - 1;
@@ -115,7 +115,7 @@ final class PlanetRuntime implements AutoCloseable {
                     if (wholeLevel) PlanetManager.deleteTree(cache.resolve(String.valueOf(z)));
                     else for (long k : doomed) Files.deleteIfExists(cache.resolve(String.valueOf(z)).resolve(String.valueOf((int) (k >> 32))).resolve((int) k + ".png"));
                 }
-                Files.writeString(cache.resolve(".version"), String.valueOf(db.dataVersion.get()));
+                Files.writeString(cache.resolve(".version"), "carto-5.9.0-"+db.dataVersion.get());
             }
         } catch (IOException e) { try { wipeCache(); } catch (IOException ignored) {} }
         tileVersion.incrementAndGet();
@@ -134,6 +134,7 @@ final class PlanetRuntime implements AutoCloseable {
         if (db != null) flushPending();                       // never leave the cache out of step with the data
         synchronized (tileWait) { tileWait.notifyAll(); }
         if (http != null) { http.stop(0); http = null; }
+        if (tiles != null) tiles.close();
         if (pool != null) pool.shutdownNow();
         if (db != null) { db.close(); db = null; }
         startedAt = 0;
@@ -280,6 +281,11 @@ final class PlanetRuntime implements AutoCloseable {
             return;
         }
         if (path.startsWith("/api/")) { api(ex, path, m); return; }
+        if (path.equals("/carto-status")) {
+            requireRead(ex);
+            send(ex,200,"text/plain; charset=utf-8",tiles.status.getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         if (path.startsWith("/tiles/")) { tile(ex, path); return; }
         if (path.startsWith("/oauth2/")) { oauth(ex, path, m); return; }
         if (path.equals("/login")) { login(ex, m); return; }
