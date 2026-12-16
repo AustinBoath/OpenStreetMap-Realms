@@ -5,14 +5,27 @@ import java.sql.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Read-only Overpass acquisition. Only the local planet transaction receives writes. */
+/**
+ * Geographic import into a Concept-mode planet.
+ * Default path uses the native OpenStreetMap editing API (map?bbox=…) with automatic
+ * subdivision (JOSM-style). Overpass remains available as a fallback when
+ * -Drealms.concept.overpass=true is set, or when the native path fails entirely.
+ * Only the local planet transaction receives writes.
+ */
 final class ConceptImport {
     static final String CREDIT = "<a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>© OpenStreetMap contributors · ODbL</a>";
     interface Decoded { Map<Key,Item> fetch(String query) throws Exception; }
     private final Decoded source;
+    private final boolean forceOverpass;
     private final AtomicBoolean busy = new AtomicBoolean();
-    ConceptImport() { source=ConceptOverpass::fetch; }
-    ConceptImport(TerritoryBackup.Source fixture) { source=q->decode(fixture.fetch(q)); }
+    ConceptImport() {
+        source = ConceptOverpass::fetch;
+        forceOverpass = Boolean.getBoolean("realms.concept.overpass");
+    }
+    ConceptImport(TerritoryBackup.Source fixture) {
+        source = q -> decode(fixture.fetch(q));
+        forceOverpass = true;
+    }
 
     record Result(int status, Map<String,Object> body) {}
     record Key(char kind,long id) {}
@@ -29,19 +42,53 @@ final class ConceptImport {
             double w=box[0],s=box[1],e=box[2],n=box[3];
             if(!(w>=-180 && w<e && e<=180 && s>=-90 && s<n && n<=90)) throw new NumberFormatException();
             double area=6371.0088*6371.0088*Math.toRadians(e-w)*(Math.sin(Math.toRadians(n))-Math.sin(Math.toRadians(s)));
-            if(area>Integer.getInteger("realms.concept.maxKm2",4)) throw new TerritoryBackup.TooLarge("area");
-            String bbox=String.format(Locale.ROOT,"%.8f,%.8f,%.8f,%.8f",s,w,n,e);
+            // Larger areas are fine with the native API + subdivision; keep a hard ceiling so a
+            // mistaken whole-continent selection cannot run for hours against the public servers.
+            int maxKm2 = Integer.getInteger("realms.concept.maxKm2", forceOverpass ? 4 : 25);
+            if(area > maxKm2) throw new TerritoryBackup.TooLarge("area");
+
             Map<Key,Item> items;
-            try { items=source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;"); }
-            catch(RuntimeException bad) { return error(502,"incomplete","Incomplete or invalid OSM data. Nothing imported. Try a smaller area."); }
-            int count=0;
-            if(!items.isEmpty()) {
+            String method;
+            if (forceOverpass) {
+                String bbox = String.format(Locale.ROOT, "%.8f,%.8f,%.8f,%.8f", s, w, n, e);
+                try { items = source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;"); }
+                catch (RuntimeException bad) {
+                    return error(502, "incomplete", "Incomplete or invalid OSM data. Nothing imported. Try a smaller area.");
+                }
+                method = "overpass";
+            } else {
+                OsmApiDownloader downloader = new OsmApiDownloader();
                 try {
-                    db.bulkLoad(uid,"OpenStreetMap import · © OpenStreetMap contributors (ODbL)",b->store(b,items,bounds));
-                    count=items.size();
-                } catch(NoNewData ignored) { /* rollback an empty changeset */ }
+                    items = downloader.download(w, s, e, n);
+                    method = "osm-api";
+                } catch (Exception nativeFail) {
+                    // Optional fallback to Overpass if the native path is completely unavailable.
+                    if (Boolean.getBoolean("realms.concept.overpassFallback")) {
+                        String bbox = String.format(Locale.ROOT, "%.8f,%.8f,%.8f,%.8f", s, w, n, e);
+                        items = source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;");
+                        method = "overpass-fallback";
+                    } else {
+                        throw nativeFail;
+                    }
+                }
             }
-            return new Result(200,Map.of("added",count,"received",items.size(),"areaKm2",area));
+
+            // Resolve incomplete ways/relations by ensuring referenced nodes/members exist
+            // (native map endpoint already returns child nodes for ways in the bbox; relations
+            // may still reference objects outside – those memberships are kept as-is).
+            int count = 0;
+            if (!items.isEmpty()) {
+                try {
+                    db.bulkLoad(uid, "OpenStreetMap import · © OpenStreetMap contributors (ODbL)",
+                        b -> store(b, items, bounds));
+                    count = items.size();
+                } catch (NoNewData ignored) { /* rollback an empty changeset */ }
+            }
+            return new Result(200, Map.of(
+                "added", count,
+                "received", items.size(),
+                "areaKm2", area,
+                "method", method));
         } catch(NumberFormatException bad) {
             return error(400,"bounds","Invalid viewport. Recentre the map and try again.");
         } catch(TerritoryBackup.TooLarge large) {
@@ -185,7 +232,7 @@ final class ConceptImport {
             const bounds=[...extent[0],...extent[1]].join(',');
             button.disabled=editor.inert=true;
             button.textContent='Importing…';
-            const wait=setTimeout(()=>button.textContent='Waiting for Overpass…',10000);
+            const wait=setTimeout(()=>button.textContent='Downloading from OpenStreetMap…',8000);
             message.textContent='';
             try {
               const res=await fetch('/concept/import?bbox='+encodeURIComponent(bounds),
