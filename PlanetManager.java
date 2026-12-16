@@ -74,7 +74,7 @@ final class PlanetManager {
 
     PlanetMeta create(String name, String type, String adminUser, String adminPass, EarthImporter.Progress progress) throws Exception {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
-        if (!type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !type.equals("EARTH") && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2})?"))
+        if (!type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !type.equals("EARTH") && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2}(_[0-3]_-?[0-9]{1,19})?)?"))
             throw new IllegalArgumentException("Planet type " + type + " is not available yet.");
         if (type.equals("EARTH") && !EarthImporter.available(Dirs.data().resolve("earth")))
             throw new IllegalArgumentException("The Earth data files are missing from " + Dirs.data().resolve("earth") + ".");
@@ -86,7 +86,7 @@ final class PlanetManager {
         p.id = uniqueId(slug(p.name));
         p.port = freePort();
         p.seed = new Random().nextLong();
-        if (type.startsWith("RANDOM_COUNTRY_")) { String[] parts=type.split("_"); double area=Double.parseDouble(parts[2]); p.lat=parts.length>3?Double.parseDouble(parts[3]):0; p.lon=0; if(area<10||area>268000||Math.abs(p.lat)>65)throw new IllegalArgumentException("Invalid country settings"); p.zoom=(int)Math.max(5,Math.min(15,Math.round(16-Math.log(area)/Math.log(4)))); }
+        if (type.startsWith("RANDOM_COUNTRY_")) { String[] parts=type.split("_"); if(parts.length==6) p.seed=Long.parseLong(parts[5]); double area=Double.parseDouble(parts[2]); p.lat=parts.length>3?Double.parseDouble(parts[3]):0; p.lon=0; if(area<10||area>268000||Math.abs(p.lat)>65)throw new IllegalArgumentException("Invalid country settings"); p.zoom=(int)Math.max(5,Math.min(15,Math.round(16-Math.log(area)/Math.log(4)))); }
         if (type.startsWith("RANDOM_CONTINENTAL_")) { p.zoom = 2; }
         if (type.equals("EARTH")) { p.lat = 20; p.lon = 10; p.zoom = 2; }
         Path d = dir(p.id);

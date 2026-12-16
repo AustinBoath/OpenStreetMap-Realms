@@ -5,17 +5,26 @@ final class RandomWorld {
  static void load(GeoDb db,long uid,long seed,String type,EarthImporter.Progress progress) throws Exception {
   Random r=new Random(seed);
   String[] parts=type.split("_");
-  int count=parts[1].equals("COUNTRY")?1:Integer.parseInt(parts[2]);
-  double area=count==1?Double.parseDouble(parts[2]):0;
+  if(parts[1].equals("COUNTRY")){
+   if(progress!=null) progress.step(5,"Modelling terrain and drainage");
+   CountryTerrain terrain=new CountryTerrain(seed,Double.parseDouble(parts[2]),
+       parts.length>3?Double.parseDouble(parts[3]):0,parts.length>4?Integer.parseInt(parts[4]):0);
+   if(progress!=null) progress.step(50,"Writing coastline, vegetation and waterways");
+   db.bulkLoad(uid,"Procedural country",terrain::write);
+   if(progress!=null) progress.step(100,"Country complete");
+   return;
+  }
+  int count=Integer.parseInt(parts[2]);
+
   db.bulkLoad(uid,"Procedural world",b->{
    for(int i=0;i<count;i++){
-    double lon=count==1?0:-180+(i+.5)*360/count;
-    double lat=count==1?(parts.length>3?Double.parseDouble(parts[3]):0):r.nextDouble()*48-24;
-    double radius=count==1?Math.sqrt(area/Math.PI)/111.195:Math.min(22,105.0/count)*(0.55+r.nextDouble()*.65)*(parts.length>3?Integer.parseInt(parts[3])/100.0:1);
+    double lon=-180+(i+.5)*360/count;
+    double lat=r.nextDouble()*48-24;
+    double radius=Math.min(22,105.0/count)*(0.55+r.nextDouble()*.65)*(parts.length>3?Integer.parseInt(parts[3])/100.0:1);
     double aspect=.8+r.nextDouble()*2.8, angle=r.nextDouble()*Math.PI;
     double[] phase=new double[16];for(int j=0;j<8;j++){phase[j]=r.nextDouble()*Math.PI*2;phase[j+8]=r.nextDouble();}
     ring(b,lon,lat,radius,aspect,angle,phase,Map.of("natural","coastline"));
-    if(count>1) for(int j=0;j<3;j++) {
+    for(int j=0;j<3;j++) {
      double a=j*2.094+angle;double d=radius*1.9;
      double x=lon+Math.cos(a)*d,y=lat+Math.sin(a)*d;
      if(Math.abs(x)<175&&Math.abs(y)<75)ring(b,x,y,radius*.09,1.4,angle,phase,Map.of("natural","coastline"));
