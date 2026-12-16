@@ -33,6 +33,14 @@ final class PlanetRuntime implements AutoCloseable {
 
     PlanetRuntime(PlanetMeta meta, Path dir) { this.meta = meta; this.dir = dir; }
 
+    private final Map<String, Long> desktopTickets = new ConcurrentHashMap<>();
+    String browserUrl(String path) throws Exception {
+        if (!meta.autoLogin) return url()+path;
+        String ticket = UUID.randomUUID().toString();
+        desktopTickets.values().removeIf(t -> t < System.currentTimeMillis());
+        desktopTickets.put(ticket,System.currentTimeMillis()+60000);
+        return url()+"/desktop-login?ticket="+ticket+"&next="+URLEncoder.encode(path.isEmpty()?"/":path,StandardCharsets.UTF_8);
+    }
     String url() { return "http://localhost:" + meta.port; }
 
     void start() throws Exception {
@@ -246,6 +254,13 @@ final class PlanetRuntime implements AutoCloseable {
         String path = ex.getRequestURI().getPath();
         String m = ex.getRequestMethod();
         if (m.equals("OPTIONS")) { ex.getResponseHeaders().add("Allow", "GET,POST,PUT,DELETE"); send(ex, 204, "text/plain", new byte[0]); return; }
+        if (path.equals("/desktop-login") && m.equals("GET")) {
+            var q = query(ex); Long expires = desktopTickets.remove(q.getOrDefault("ticket",""));
+            if (!meta.autoLogin || !ex.getRemoteAddress().getAddress().isLoopbackAddress() || expires == null || expires < System.currentTimeMillis()) throw new ApiError(403,"Invalid desktop login");
+            Accounts.User admin = acc.list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow();
+            String next=q.getOrDefault("next","/"); if (!List.of("/","/edit/","/connect").contains(next)) next="/";
+            redirect(ex,next,sessionCookie(acc.newToken(admin.id()))); return;
+        }
         if (path.equals("/") ) { Accounts.User u = principal(ex); if (u == null && meta.accessMode.equals("PRIVATE")) { redirect(ex, "/login", null); return; } text(ex, 200, "text/html", Pages.viewer(meta, u == null ? null : u.name())); return; }
         if (path.equals("/health")) { text(ex, 200, "text/plain", "OK\n"); return; }
         if (path.equals("/status.json")) {
@@ -392,8 +407,9 @@ final class PlanetRuntime implements AutoCloseable {
             for (String k : new String[]{"client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method"}) hf.append(Pages.hidden(k, p.getOrDefault(k, "")));
             Accounts.User session = sessionUser(ex);
             boolean guestOk = meta.accessMode.equals("OPEN");
-            if (m.equals("POST")) {
-                String action = p.getOrDefault("action", "login");
+            boolean auto = m.equals("GET") && meta.autoLogin && session != null && session.canEdit() && redirect.startsWith(url()+"/");
+            if (m.equals("POST") || auto) {
+                String action = auto ? "allow" : p.getOrDefault("action", "login");
                 Accounts.User u = null;
                 String err = null;
                 if (action.equals("allow")) u = session;
