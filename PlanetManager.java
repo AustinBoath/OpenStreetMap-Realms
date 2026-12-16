@@ -81,6 +81,7 @@ final class PlanetManager {
         Accounts.validateNewAccount(adminUser, adminPass);
         PlanetMeta p = new PlanetMeta();
         p.name = name.trim();
+        p.accessMode = "OPEN"; p.registration = "OPEN"; p.autoLogin = true;
         p.type = type;
         p.id = uniqueId(slug(p.name));
         p.port = freePort();
