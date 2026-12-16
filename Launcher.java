@@ -125,7 +125,7 @@ final class Launcher extends JFrame {
         PlanetMeta m = sel();
         if (m == null) return;
         if (!running.containsKey(m.id)) { JOptionPane.showMessageDialog(this, "Open the planet first (it isn't running).", Version.NAME, JOptionPane.INFORMATION_MESSAGE); return; }
-        try { Desktop.getDesktop().browse(URI.create(running.get(m.id).url() + path)); } catch (Exception e) { error("Couldn't open your browser. The address is " + running.get(m.id).url() + path, e); }
+        try { Desktop.getDesktop().browse(URI.create(running.get(m.id).browserUrl(path))); } catch (Exception e) { error("Couldn't open your browser. The address is " + running.get(m.id).url() + path, e); }
     }
 
     private boolean ensureStopped(PlanetMeta m, String why) {
@@ -197,7 +197,7 @@ final class Launcher extends JFrame {
     // ------------------------------------------------------------------ actions
     private void newPlanet() {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
-        JPasswordField p1 = new JPasswordField(24), p2 = new JPasswordField(24);
+        JPasswordField p1 = new JPasswordField("1234",24), p2 = new JPasswordField("1234",24);
         JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world"});
         JPanel pn = new JPanel(new GridLayout(0, 1, 4, 4));
         pn.add(new JLabel("Planet name")); pn.add(name);
@@ -333,7 +333,8 @@ final class Launcher extends JFrame {
             JComboBox<String> tiles = new JComboBox<>(new String[]{"Instantly after every save", "Once a minute (lighter on big planets)"});
             tiles.setSelectedIndex(p.tileUpdate.equals("MINUTE") ? 1 : 0);
             JPanel pn = new JPanel(new GridLayout(0, 2, 6, 6));
-            pn.add(new JLabel("Access")); pn.add(access);
+            JCheckBox autoLogin = new JCheckBox("Automatically sign in from desktop launcher", p.autoLogin);
+            pn.add(new JLabel("Access")); pn.add(access); pn.add(autoLogin);
             pn.add(new JLabel("Registration")); pn.add(reg);
             pn.add(new JLabel("Map tile updates")); pn.add(tiles);
             pn.add(new JLabel("Port")); pn.add(port);
@@ -342,6 +343,7 @@ final class Launcher extends JFrame {
             pn.add(new JLabel("Start zoom (0-19)")); pn.add(zoom);
             pn.add(new JLabel("Memory MB (applies on next launch of the app)")); pn.add(mem);
             if (JOptionPane.showConfirmDialog(this, pn, "Settings - " + p.name, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            p.autoLogin = autoLogin.isSelected();
             p.accessMode = new String[]{"PRIVATE", "PUBLIC", "OPEN"}[access.getSelectedIndex()];
             p.registration = reg.isSelected() ? "OPEN" : "CLOSED";
             p.tileUpdate = tiles.getSelectedIndex() == 1 ? "MINUTE" : "INSTANT";
