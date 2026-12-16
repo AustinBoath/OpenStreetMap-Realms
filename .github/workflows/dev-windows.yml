@@ -6,7 +6,28 @@ on:
 permissions:
   contents: write
 jobs:
+  native:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: sdk
+        with:
+          path: C:\realms-sdk\installed
+          key: mapnik-sdk-x64-8f05663-v1
+      - uses: actions/checkout@v4
+        with:
+          repository: microsoft/vcpkg
+          ref: 8f056634ce7cc69b5cadccf2176e16f9736c9c3c
+          path: ports
+      - name: Build Windows Mapnik with PostGIS
+        if: steps.sdk.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          .\ports\bootstrap-vcpkg.bat -disableMetrics
+          .\ports\vcpkg.exe install 'mapnik[core,input-postgis,png,proj,libxml2,svg-renderer]:x64-realms' --overlay-triplets="$pwd\native" --x-install-root=C:\realms-sdk\installed --clean-after-build
   build:
+    if: "!contains(github.event.head_commit.message, '[sdk only]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
