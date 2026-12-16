@@ -47,11 +47,11 @@ final class ConceptImport {
             int maxKm2 = Integer.getInteger("realms.concept.maxKm2", forceOverpass ? 4 : 25);
             if(area > maxKm2) throw new TerritoryBackup.TooLarge("area");
 
-            Map<Key,Item> items;
+            Map<Key,Item> loaded;
             String method;
             if (forceOverpass) {
                 String bbox = String.format(Locale.ROOT, "%.8f,%.8f,%.8f,%.8f", s, w, n, e);
-                try { items = source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;"); }
+                try { loaded = source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;"); }
                 catch (RuntimeException bad) {
                     return error(502, "incomplete", "Incomplete or invalid OSM data. Nothing imported. Try a smaller area.");
                 }
@@ -59,19 +59,20 @@ final class ConceptImport {
             } else {
                 OsmApiDownloader downloader = new OsmApiDownloader();
                 try {
-                    items = downloader.download(w, s, e, n);
+                    loaded = downloader.download(w, s, e, n);
                     method = "osm-api";
                 } catch (Exception nativeFail) {
                     // Optional fallback to Overpass if the native path is completely unavailable.
                     if (Boolean.getBoolean("realms.concept.overpassFallback")) {
                         String bbox = String.format(Locale.ROOT, "%.8f,%.8f,%.8f,%.8f", s, w, n, e);
-                        items = source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;");
+                        loaded = source.fetch("nwr("+bbox+");(._;>>;);out body qt;out count;");
                         method = "overpass-fallback";
                     } else {
                         throw nativeFail;
                     }
                 }
             }
+            final Map<Key,Item> items = loaded;
 
             // Resolve incomplete ways/relations by ensuring referenced nodes/members exist
             // (native map endpoint already returns child nodes for ways in the bbox; relations
