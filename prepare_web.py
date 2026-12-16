@@ -41,6 +41,10 @@ js = open(os.path.join(dist, "iD.min.js"), encoding="utf8").read()
 js = once(js, 'live:{url:"https://www.openstreetmap.org",apiUrl:"https://api.openstreetmap.org",client_id:"0tmNTmd0Jo1dQp4AUmMBLtGiD9YpMuXzHefitcuVStc"}',
           'live:{url:location.origin,apiUrl:location.origin,client_id:"realms-id"}', "API connection")
 js = once(js, 'x4.push(Yx.live),x4.push(Yx.dev)', 'x4.push(Yx.live)', "drop dev API connection")
+# Offline planets omit the Name Suggestion Index. Skip only NSI-dependent checks
+# when it hasn't loaded, so ordinary iD validation can finish.
+js = once(js, 'isGenericName:e=>qee(e),upgradeTags:(e,t)=>Wee(e,t)',
+          'isGenericName:e=>nE==="ok"&&qee(e),upgradeTags:(e,t)=>nE==="ok"?Wee(e,t):null', 'offline NSI validation')
 for old, new, what in [
     ("https://cdn.jsdelivr.net/npm/@openstreetmap/id-tagging-schema@{presets_version}/", "/cdn/schema/", "presets CDN"),
     ("https://cdn.jsdelivr.net/npm/name-suggestion-index@{version}/", "/cdn/nsi/", "NSI CDN"),

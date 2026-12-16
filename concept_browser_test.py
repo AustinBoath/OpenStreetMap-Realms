@@ -19,7 +19,8 @@ with tempfile.TemporaryDirectory() as work, sync_playwright() as pw:
                 time.sleep(.25)
         chrome = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
         page = chrome.new_page()
-        page.on("pageerror", lambda err: print("iD error", err))
+        errors = []
+        page.on("pageerror", lambda err: errors.append(err.stack))
         writes = []
         page.on("request", lambda req: writes.append(req.url) if req.method != "GET" else None)
         page.goto(base+"/edit/#map=18/-34.936/138.641", wait_until="domcontentloaded")
@@ -43,6 +44,7 @@ with tempfile.TemporaryDirectory() as work, sync_playwright() as pw:
         assert "pending edits" in page.locator("#concept-message").inner_text()
         assert page.evaluate("context.history().hasChanges()")
         assert all(url.startswith(base+"/") for url in writes)
+        assert not errors, errors
         page.close()
         viewer = chrome.new_page()
         viewer.on("pageerror", lambda err: print("Viewer error",err))
