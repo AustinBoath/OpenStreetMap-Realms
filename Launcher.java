@@ -48,7 +48,7 @@ final class Launcher extends JFrame {
         build.setForeground(cream);
         actions.add(build);
         JButton update=button("Check for updates",new Color(255,198,106),pine);
-        update.addActionListener(e->Updater.check(this,update));
+        Updater.attach(this,build,update);
         JButton mods=button("Mods",cream,pine);
         mods.addActionListener(e->{
             new ModMenu(this).setVisible(true);
@@ -473,6 +473,10 @@ final class Launcher extends JFrame {
     }
 
     private void quit() {
+        if(Updater.installing.get()){
+            status.setText("Finishing your update. Please wait before closing Realms.");
+            return;
+        }
         if (!running.isEmpty() && JOptionPane.showConfirmDialog(this, running.size() + " planet(s) are running. Close them and exit?", Version.NAME, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
         setVisible(false);
         for (String id : new ArrayList<>(running.keySet())) stopNow(id);

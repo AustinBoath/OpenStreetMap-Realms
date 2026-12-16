@@ -27,9 +27,9 @@ WHAT WORKS IN THIS VERSION (1.4.0)
   - Planets are local to this computer (localhost only)
 
 UPDATES
-  The launcher checks at startup. Check for updates in the header also works on demand.
-  After downloading, close running planets and exit Realms before continuing through Setup.
-  The installer is unsigned. The updater verifies the SHA-256 published by GitHub.
+  The launcher checks at startup. Click Update to build in the header to install in place.
+  Updated! means the new build is installed. Open planets keep running. New code loads next launch.
+  Initial Setup is unsigned. In-app updates verify the SHA-256 published by GitHub.
 
 TERRITORY BACKUPS
   Choose New planet > OpenGeoFiction Backup / OpenStreetMap. Click the browser map.

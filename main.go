@@ -23,7 +23,8 @@ func box(title, msg string) {
 
 func main() {
 	exe, _ := os.Executable()
-	dir := filepath.Dir(exe)
+	root := filepath.Dir(exe)
+	dir := installedBuild(root)
 	java := filepath.Join(dir, "runtime", "bin", "javaw.exe")
 	jar := filepath.Join(dir, "lib", "realms-"+version+".jar")
 	for _, p := range []string{java, jar} {
@@ -36,7 +37,7 @@ func main() {
 	os.MkdirAll(logDir, 0o755)
 	logPath := filepath.Join(logDir, "launcher.log")
 	lf, _ := os.Create(logPath)
-	args := []string{"-Xmx1g", "-Dfile.encoding=UTF-8", "-Drealms.web=" + filepath.Join(dir, "web"),
+	args := []string{"-Xmx1g", "-Dfile.encoding=UTF-8", "-Drealms.install=" + root, "-Drealms.web=" + filepath.Join(dir, "web"),
 		"-cp", jar + ";" + filepath.Join(dir, "lib", "h2.jar"), "realms.Main"}
 	args = append(args, os.Args[1:]...)
 	cmd := exec.Command(java, args...)

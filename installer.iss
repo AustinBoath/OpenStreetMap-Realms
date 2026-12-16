@@ -18,6 +18,8 @@ CloseApplications=yes
 RestartApplications=no
 [Files]
 Source: "dist\OpenStreetMap-Realms\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\realms-updates"
 [Tasks]
 Name: desktopicon; Description: "Create a desktop shortcut"
 [Icons]
