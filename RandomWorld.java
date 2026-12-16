@@ -4,15 +4,16 @@ import java.util.*;
 final class RandomWorld {
  static void load(GeoDb db,long uid,long seed,String type,EarthImporter.Progress progress) throws Exception {
   Random r=new Random(seed);
-  int count=type.startsWith("RANDOM_COUNTRY")?1:Integer.parseInt(type.substring("RANDOM_CONTINENTAL_".length()));
-  double area=count==1?Double.parseDouble(type.substring("RANDOM_COUNTRY_".length())):0;
+  String[] parts=type.split("_");
+  int count=parts[1].equals("COUNTRY")?1:Integer.parseInt(parts[2]);
+  double area=count==1?Double.parseDouble(parts[2]):0;
   db.bulkLoad(uid,"Procedural world",b->{
    for(int i=0;i<count;i++){
     double lon=count==1?0:-180+(i+.5)*360/count;
-    double lat=count==1?0:r.nextDouble()*65-32.5;
-    double radius=count==1?Math.sqrt(area/Math.PI)/111.195:Math.min(23,135.0/count);
-    double aspect=1.3+r.nextDouble()*1.1, angle=r.nextDouble()*Math.PI;
-    double[] phase=new double[8];for(int j=0;j<8;j++)phase[j]=r.nextDouble()*Math.PI*2;
+    double lat=count==1?(parts.length>3?Double.parseDouble(parts[3]):0):r.nextDouble()*48-24;
+    double radius=count==1?Math.sqrt(area/Math.PI)/111.195:Math.min(22,105.0/count)*(0.55+r.nextDouble()*.65)*(parts.length>3?Integer.parseInt(parts[3])/100.0:1);
+    double aspect=.8+r.nextDouble()*2.8, angle=r.nextDouble()*Math.PI;
+    double[] phase=new double[16];for(int j=0;j<8;j++){phase[j]=r.nextDouble()*Math.PI*2;phase[j+8]=r.nextDouble();}
     ring(b,lon,lat,radius,aspect,angle,phase,Map.of("natural","coastline"));
     if(count>1) for(int j=0;j<3;j++) {
      double a=j*2.094+angle;double d=radius*1.9;
@@ -30,10 +31,10 @@ final class RandomWorld {
   });
  }
  static void ring(GeoDb.Bulk b,double lon,double lat,double radius,double aspect,double angle,double[] phase,Map<String,String> tags)throws java.sql.SQLException{
-  int n=360;long[] ids=new long[n+1];int[] ll=new int[(n+1)*2];
+  int n=1200;long[] ids=new long[n+1];int[] ll=new int[(n+1)*2];
   for(int i=0;i<n;i++){
    double a=i*2*Math.PI/n;
-   double f=1+.26*Math.sin(2*a+phase[0])+.23*Math.sin(3*a+phase[1])+.15*Math.sin(5*a+phase[2])+.09*Math.sin(9*a+phase[3])+.05*Math.sin(17*a+phase[4])+.025*Math.sin(31*a+phase[5]);
+   double f=1; int[] freq={2,3,5,9,17,31,57,103}; double[] amp={.40,.32,.24,.14,.08,.04,.022,.012}; for(int k=0;k<8;k++)f+=amp[k]*(.25+phase[k+8])*Math.sin(freq[k]*a+phase[k]); f=Math.max(.18,f);
    double x=radius*Math.sqrt(aspect)*Math.cos(a)*f,y=radius/Math.sqrt(aspect)*Math.sin(a)*f;
    double xx=lon+(x*Math.cos(angle)-y*Math.sin(angle))/Math.cos(Math.toRadians(lat)), yy=lat+x*Math.sin(angle)+y*Math.cos(angle);
    ll[2*i]=(int)Math.round(Math.max(-85,Math.min(85,yy))*1e7);ll[2*i+1]=(int)Math.round(Math.max(-179.999,Math.min(179.999,xx))*1e7);
