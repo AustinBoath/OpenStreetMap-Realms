@@ -112,8 +112,8 @@ final class OsmApiDownloader {
                 } catch (Exception ignore) { /* leave in failed */ }
             }
         }
-        if (!failed.isEmpty() && merged.isEmpty())
-            throw new IOException("All sections failed. Last error area: " + failed.get(0).key());
+        if (!failed.isEmpty())
+            throw new IOException("Import incomplete: " + failed.size() + " section(s) failed. No data imported. First failed area: " + failed.get(0).key());
         progress.update(completed.get(), total.get(), retries.get(),
             "Merge complete · " + merged.size() + " objects");
         return merged;
