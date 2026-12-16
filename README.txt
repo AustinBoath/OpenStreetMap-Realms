@@ -47,3 +47,8 @@ MAPS
   Mapnik renders the bundled OpenStreetMap Carto style using local PostGIS and osm2pgsql.
   After first setup the renderer runs locally without a network connection. Re-import after saves
   may take time for large planets. Check carto.log in the planet folder if rendering fails.
+
+MODS
+  Open Mods beside Check for updates. Choose Developers · Learn more for a working starter.
+  Community mods are third-party creations. Back up planets and install from trusted sources.
+  Imported mods start disabled. Enable one, then close the menu and reload any open map.

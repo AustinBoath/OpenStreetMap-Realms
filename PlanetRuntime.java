@@ -281,6 +281,12 @@ final class PlanetRuntime implements AutoCloseable {
             return;
         }
         if (path.startsWith("/api/")) { api(ex, path, m); return; }
+        if (path.equals("/mods.json")) {
+            requireRead(ex);
+            ex.getResponseHeaders().set("Cache-Control","no-store");
+            text(ex,200,"application/json",Mods.layers(meta.id));
+            return;
+        }
         if (path.equals("/carto-status")) {
             requireRead(ex);
             send(ex,200,"text/plain; charset=utf-8",tiles.status.getBytes(StandardCharsets.UTF_8));

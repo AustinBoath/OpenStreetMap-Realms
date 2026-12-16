@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "my-sunrise",
+  "name": "Sunrise Bay",
+  "author": "Your name",
+  "version": "1.0",
+  "description": "A warm header, a rugged island and a survey marker.",
+  "header": "#703E36",
+  "country": {"area": 15000, "latitude": -35, "terrain": 3, "seed": 987},
+  "color": "#D75B23",
+  "overlay": {
+    "type": "FeatureCollection",
+    "features": [{
+      "type": "Feature",
+      "properties": {"name": "Survey point"},
+      "geometry": {"type": "Point", "coordinates": [0, -35]}
+    }]
+  }
+}

@@ -34,7 +34,7 @@ final class Launcher extends JFrame {
         if(Files.isRegularFile(icon)) setIconImage(new ImageIcon(icon.toString()).getImage());
         JPanel north=new JPanel(new BorderLayout());
         JPanel mast=new JPanel(new BorderLayout(16,0));
-        mast.setBackground(pine);
+        mast.setBackground(Mods.header());
         mast.setBorder(BorderFactory.createEmptyBorder(18,22,18,22));
         JLabel title=new JLabel(Version.NAME);
         title.setForeground(cream);
@@ -49,6 +49,12 @@ final class Launcher extends JFrame {
         actions.add(build);
         JButton update=button("Check for updates",new Color(255,198,106),pine);
         update.addActionListener(e->Updater.check(this,update));
+        JButton mods=button("Mods",cream,pine);
+        mods.addActionListener(e->{
+            new ModMenu(this).setVisible(true);
+            mast.setBackground(Mods.header());
+        });
+        actions.add(mods);
         actions.add(update);
         mast.add(actions,BorderLayout.EAST);
         north.add(mast,BorderLayout.NORTH);
@@ -265,6 +271,8 @@ final class Launcher extends JFrame {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
         JPasswordField p1 = new JPasswordField("1234",24), p2 = new JPasswordField("1234",24);
         JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap"});
+        var presets=Mods.list().stream().filter(m->m.enabled()&&!m.country().isEmpty()).toList();
+        for(var mod:presets)type.addItem("Mod · "+mod.name());
         JPanel pn = new JPanel(new GridLayout(0, 1, 4, 4));
         pn.add(new JLabel("Planet name")); pn.add(name);
         pn.add(new JLabel("World type")); pn.add(type);
@@ -284,6 +292,7 @@ final class Launcher extends JFrame {
                     try{chosen=TerritoryPicker.show(this);}catch(Exception ex){error("Could not open territory picker",ex);return;}
                     if(chosen==null)return;
                 }
+                if(type.getSelectedIndex()>=5)chosen=presets.get(type.getSelectedIndex()-5).country();
                 final String t=chosen;
                 String n = name.getText(), u = user.getText(), pw = new String(p1.getPassword());
                 Accounts.validateNewAccount(u, pw);
