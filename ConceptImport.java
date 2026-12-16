@@ -34,6 +34,60 @@ final class ConceptImport {
         return new Result(status,Map.of("code",code,"message",message));
     }
 
+    /** Import a local .osm XML export. Coordinates stay at their original lat/lon. */
+    Result runFile(GeoDb db, long uid, String xml, String label) {
+        if (!busy.compareAndSet(false, true)) return error(409, "busy", "Another import is running. Try again shortly.");
+        try {
+            if (xml == null || xml.isBlank() || !xml.contains("<osm"))
+                return error(400, "file", "Not a valid OSM XML file. Export .osm from OpenStreetMap or JOSM.");
+            if (xml.length() > 48 * 1024 * 1024)
+                return error(413, "too_large", "File is too large (48 MiB limit). Use a regional extract or smaller export.");
+            Map<Key, Item> items = OsmApiDownloader.parseOsmXml(xml);
+            if (items.isEmpty()) return error(400, "empty", "No map features found in that file.");
+            if (items.size() > Integer.getInteger("realms.concept.maxObjects", 50000))
+                throw new TerritoryBackup.TooLarge("objects");
+            String bounds = boundsOf(items);
+            int count = 0;
+            try {
+                db.bulkLoad(uid, "OSM file import · © OpenStreetMap contributors (ODbL)"
+                        + (label == null || label.isBlank() ? "" : " · " + label),
+                    b -> store(b, items, bounds));
+                count = items.size();
+            } catch (NoNewData ignored) { /* already present */ }
+            return new Result(200, Map.of(
+                "added", count,
+                "received", items.size(),
+                "bounds", bounds,
+                "method", "osm-file"));
+        } catch (TerritoryBackup.TooLarge large) {
+            return error(413, "too_large", "File has too many objects. Split the export and try again.");
+        } catch (ApiError conflict) {
+            return error(conflict.status, "conflict", conflict.getMessage());
+        } catch (Exception failure) {
+            if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+            failure.printStackTrace();
+            String detail = failure.getMessage();
+            if (detail == null || detail.isBlank()) detail = "Check the file and try again";
+            return error(500, "storage", "Import failed. " + detail);
+        } finally {
+            busy.set(false);
+        }
+    }
+
+    static String boundsOf(Map<Key, Item> items) {
+        double minLat = 90, minLon = 180, maxLat = -90, maxLon = -180;
+        boolean any = false;
+        for (Item it : items.values()) {
+            if (it.elem.type != 'n' || !it.elem.hasLoc) continue;
+            any = true;
+            double la = it.elem.lat / 1e7, lo = it.elem.lon / 1e7;
+            minLat = Math.min(minLat, la); maxLat = Math.max(maxLat, la);
+            minLon = Math.min(minLon, lo); maxLon = Math.max(maxLon, lo);
+        }
+        if (!any) return "0,0,0,0";
+        return String.format(Locale.ROOT, "%.7f,%.7f,%.7f,%.7f", minLon, minLat, maxLon, maxLat);
+    }
+
     Result run(GeoDb db,long uid,String bounds) {
         if(!busy.compareAndSet(false,true)) return error(409,"busy","Another import is running. Try again shortly.");
         try {
@@ -247,12 +301,17 @@ final class ConceptImport {
         </style>
         <div id="concept"><strong>Concept Mode</strong>
         <button type="button" id="concept-import">Import from OpenStreetMap</button>
+        <button type="button" id="concept-load">Load OSM file…</button>
+        <input type="file" id="concept-file" accept=".osm,application/xml,text/xml" hidden>
         <span role="status" id="concept-message"></span>
         """ + CREDIT + """
         </div>
         <script>
         (function(){
-          const panel=document.querySelector('#concept'), button=panel.querySelector('button');
+          const panel=document.querySelector('#concept');
+          const button=panel.querySelector('#concept-import');
+          const loadBtn=panel.querySelector('#concept-load');
+          const fileInput=panel.querySelector('#concept-file');
           const message=document.querySelector('#concept-message'), editor=document.querySelector('#id-container');
           document.body.prepend(panel);
           let timer;
@@ -261,6 +320,35 @@ final class ConceptImport {
             message.textContent=text;
             timer=setTimeout(()=>message.textContent='',text.startsWith('Import failed')?30000:9000);
           }
+          function refreshEditor(){
+            const ctx=window.context;
+            if(ctx && ctx.mode && ctx.mode() && ctx.mode().id==='browse' && !ctx.history().hasChanges()){
+              ctx.connection().reset();
+              ctx.loadTiles(ctx.projection);
+            }
+          }
+          loadBtn.onclick=()=>fileInput.click();
+          fileInput.onchange=async function(){
+            const file=fileInput.files && fileInput.files[0];
+            fileInput.value='';
+            if(!file) return;
+            loadBtn.disabled=button.disabled=editor.inert=true;
+            loadBtn.textContent='Loading…';
+            message.textContent='';
+            try{
+              const xml=await file.text();
+              const res=await fetch('/concept/import-file?name='+encodeURIComponent(file.name),
+                {method:'POST',headers:{'X-Realms-Import':'1','Content-Type':'application/xml'},body:xml});
+              if(res.status===401||res.status===403) return notify('Log in with editing permission to import.');
+              const data=await res.json();
+              if(!res.ok) return notify(data.message||'Import failed');
+              refreshEditor();
+              const placed=data.bounds && data.bounds!=='0,0,0,0'
+                ? ' Placed at original coordinates ('+data.bounds+').' : '';
+              notify((data.added?data.added+' objects loaded from '+file.name+'.':'Already imported.')+placed+' Save edits to this planet only.');
+            }catch(err){ notify('Could not read that file. Use an .osm export from OpenStreetMap.'); }
+            finally{ loadBtn.disabled=button.disabled=editor.inert=false; loadBtn.textContent='Load OSM file…'; }
+          };
           button.onclick=async function(){
             const ctx=window.context;
             if(!ctx || !ctx.mode()) return notify('Wait for iD to finish loading.');
@@ -268,7 +356,7 @@ final class ConceptImport {
               return notify('Save any pending edits and return to browse mode before importing.');
             const extent=ctx.map().extent();
             const bounds=[...extent[0],...extent[1]].join(',');
-            button.disabled=editor.inert=true;
+            button.disabled=loadBtn.disabled=editor.inert=true;
             button.textContent='Importing…';
             const wait=setTimeout(()=>button.textContent='Downloading from OpenStreetMap…',8000);
             message.textContent='';
@@ -286,7 +374,7 @@ final class ConceptImport {
               notify(data.added ? data.added+' objects imported locally. Save edits to this planet only.' :
                 'Already imported. Your local changes are preserved.');
             } catch(err) { notify('Could not confirm the import. It is safe to retry.'); }
-            finally { clearTimeout(wait); button.disabled=editor.inert=false; button.textContent='Import from OpenStreetMap'; }
+            finally { clearTimeout(wait); button.disabled=loadBtn.disabled=editor.inert=false; button.textContent='Import from OpenStreetMap'; }
           };
         })();
         </script>

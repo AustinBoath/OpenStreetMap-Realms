@@ -74,6 +74,7 @@ final class Launcher extends JFrame {
         tb.addSeparator();
         add(tb, "Map in browser", e -> browse(""));
         add(tb, "Edit with iD", e -> browse("/edit/"));
+        add(tb, "Load OSM file…", e -> loadOsmFile());
         add(tb, "JOSM / API info", e -> browse("/connect"));
         tb.addSeparator();
         JButton more = button("Manage \u25BE",pine,cream);
@@ -199,6 +200,63 @@ final class Launcher extends JFrame {
         if (m == null) return;
         if (!running.containsKey(m.id)) { JOptionPane.showMessageDialog(this, "Open the planet first (it isn't running).", Version.NAME, JOptionPane.INFORMATION_MESSAGE); return; }
         try { Desktop.getDesktop().browse(URI.create(running.get(m.id).browserUrl(path))); } catch (Exception e) { error("Couldn't open your browser. The address is " + running.get(m.id).url() + path, e); }
+    }
+
+    /** Load a local .osm export into a Concept planet at the original coordinates. */
+    private void loadOsmFile() {
+        PlanetMeta m = sel();
+        if (m == null) return;
+        if (!m.concept()) {
+            JOptionPane.showMessageDialog(this,
+                "Load OSM file works on Concept Mode planets.\nCreate one with New planet → Concept Mode.",
+                Version.NAME, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if (!running.containsKey(m.id)) {
+            JOptionPane.showMessageDialog(this, "Open the Concept planet first, then Load OSM file.",
+                Version.NAME, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Load OSM file");
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("OpenStreetMap XML (*.osm)", "osm"));
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File file = chooser.getSelectedFile();
+        status.setText("Loading " + file.getName() + "…");
+        new SwingWorker<ConceptImport.Result, Void>() {
+            @Override protected ConceptImport.Result doInBackground() throws Exception {
+                PlanetRuntime rt = running.get(m.id);
+                if (rt == null) throw new IllegalStateException("Planet closed while loading.");
+                String xml = Files.readString(file.toPath());
+                long uid = rt.acc.list().stream().filter(Accounts.User::isAdmin).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No admin user on this planet.")).id();
+                return rt.importer.runFile(rt.db, uid, xml, file.getName());
+            }
+            @Override protected void done() {
+                try {
+                    ConceptImport.Result r = get();
+                    if (r.status() != 200) {
+                        Object msg = r.body().get("message");
+                        JOptionPane.showMessageDialog(Launcher.this, msg == null ? "Import failed." : msg.toString(),
+                            Version.NAME, JOptionPane.WARNING_MESSAGE);
+                        status.setText("OSM load failed.");
+                        return;
+                    }
+                    Object added = r.body().get("added");
+                    Object bounds = r.body().get("bounds");
+                    status.setText("Loaded " + added + " objects from " + file.getName());
+                    JOptionPane.showMessageDialog(Launcher.this,
+                        (added == null ? "Import finished." : added + " objects loaded from " + file.getName() + ".")
+                            + "\nFeatures keep the same lat/lon as the OpenStreetMap export."
+                            + (bounds != null && !"0,0,0,0".equals(bounds.toString()) ? "\nBounds: " + bounds : "")
+                            + "\n\nOpen the map to view them (switch to OpenStreetMap layer to compare).",
+                        Version.NAME, JOptionPane.INFORMATION_MESSAGE);
+                } catch (Exception e) {
+                    error("Couldn't load that OSM file.", e);
+                    status.setText("OSM load failed.");
+                }
+            }
+        }.execute();
     }
 
     private boolean ensureStopped(PlanetMeta m, String why) {

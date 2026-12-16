@@ -75,6 +75,7 @@ final class Pages {
             + "L.control.scale({maxWidth:160,metric:true,imperial:false}).addTo(map);"
             + "map.on('moveend',sync);sync();var tv=null;"
             + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){planetTiles.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
+            + (m.concept() ? conceptViewerLoad() : "")
             ;
         String png=m.websiteLogo;
         String icon=png.isEmpty()?"/static/ogf/images/osm_logo.svg":"data:image/png;base64,"+png;
@@ -82,6 +83,27 @@ final class Pages {
         var values=java.util.Map.of("SCRIPT",script,"CREDITS",credits,"ACCOUNT",account,"PLANET",name,"BRAND",brand,"FAVICON",icon);
         return java.util.regex.Pattern.compile("@@([A-Z]+)@@").matcher(page)
             .replaceAll(match->java.util.regex.Matcher.quoteReplacement(values.get(match.group(1))));
+    }
+
+    /** Concept map viewer: load a local .osm export at its original coordinates. */
+    private static String conceptViewerLoad() {
+        return ""
+            + "var loadCtl=L.control({position:'topleft'});"
+            + "loadCtl.onAdd=function(){var d=L.DomUtil.create('div','leaflet-bar');d.style.background='#163c36';d.style.padding='6px';"
+            + "d.innerHTML='<button type=button id=load-osm style=\"background:#ffda94;color:#17322d;border:0;border-radius:4px;font:bold 12px system-ui;padding:6px 10px;cursor:pointer\">Load OSM file…</button>"
+            + "<input type=file id=load-osm-file accept=.osm,application/xml,text/xml hidden>';"
+            + "L.DomEvent.disableClickPropagation(d);return d;};loadCtl.addTo(map);"
+            + "document.getElementById('load-osm').onclick=function(){document.getElementById('load-osm-file').click()};"
+            + "document.getElementById('load-osm-file').onchange=async function(){var f=this.files&&this.files[0];this.value='';if(!f)return;"
+            + "var btn=document.getElementById('load-osm');btn.disabled=true;btn.textContent='Loading…';"
+            + "try{var xml=await f.text();var res=await fetch('/concept/import-file?name='+encodeURIComponent(f.name),"
+            + "{method:'POST',headers:{'X-Realms-Import':'1','Content-Type':'application/xml'},body:xml});"
+            + "var data=await res.json();if(!res.ok){alert(data.message||'Import failed');return;}"
+            + "if(data.bounds&&data.bounds!=='0,0,0,0'){var p=data.bounds.split(',').map(Number);"
+            + "map.fitBounds([[p[1],p[0]],[p[3],p[2]]],{maxZoom:18,padding:[40,40]});}"
+            + "planetTiles.redraw();alert((data.added?data.added+' objects loaded.':'Already imported. ')+'Features keep their original lat/lon from the export.');"
+            + "}catch(e){alert('Could not read that file. Use an .osm export.');}"
+            + "finally{btn.disabled=false;btn.textContent='Load OSM file…';}};";
     }
 
     /** The iD editor page, wired to this planet. */

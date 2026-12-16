@@ -353,6 +353,17 @@ final class PlanetRuntime implements AutoCloseable {
             text(ex,result.status(),"application/json",Json.compact(result.body()));
             return;
         }
+        if (meta.concept() && path.equals("/concept/import-file")) {
+            if (!m.equals("POST") || !"1".equals(ex.getRequestHeaders().getFirst("X-Realms-Import")))
+                throw new ApiError(400, "Use the Load OSM control.");
+            var user = requireWrite(ex);
+            String label = query(ex).getOrDefault("name", "");
+            String xml = body(ex);
+            if (xml.length() > 48 * 1024 * 1024) throw new ApiError(413, "File too large (48 MiB limit).");
+            var result = importer.runFile(db, user.id(), xml, label);
+            text(ex, result.status(), "application/json", Json.compact(result.body()));
+            return;
+        }
         if (path.equals("/edit")) { redirect(ex, "/edit/", null); return; }
         if (path.equals("/edit/") || path.equals("/edit/index.html")) { text(ex, 200, "text/html", Pages.editor(meta)); return; }
         if (path.startsWith("/edit/")) { staticFile(ex, Dirs.web().resolve("id"), path.substring(6)); return; }

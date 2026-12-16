@@ -200,7 +200,14 @@ final class OsmApiDownloader {
         }
     }
 
-    private void parseAndMerge(String xml, Map<ConceptImport.Key, ConceptImport.Item> dest) throws IOException {
+    /** Parse OSM 0.6 XML (map export or .osm file). Coordinates are kept as-is. */
+    static Map<ConceptImport.Key, ConceptImport.Item> parseOsmXml(String xml) throws IOException {
+        Map<ConceptImport.Key, ConceptImport.Item> dest = new LinkedHashMap<>();
+        parseAndMerge(xml, dest);
+        return dest;
+    }
+
+    private static void parseAndMerge(String xml, Map<ConceptImport.Key, ConceptImport.Item> dest) throws IOException {
         try {
             XMLInputFactory factory = XMLInputFactory.newFactory();
             factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
