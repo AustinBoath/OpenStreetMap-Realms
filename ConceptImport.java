@@ -99,11 +99,15 @@ final class ConceptImport {
         } catch(ConceptOverpass.Unavailable offline) {
             return error(502,"network","Import failed. "+offline.getMessage()+". Check your connection or try a smaller view.");
         } catch(IOException network) {
-            return error(502,"network","Connection interrupted. No data imported. Retry the import.");
+            String detail=network.getMessage();
+            if(detail==null || detail.isBlank()) detail="Connection interrupted";
+            return error(502,"network",detail+". No data imported. Retry the import.");
         } catch(Exception failure) {
             if(failure instanceof InterruptedException) Thread.currentThread().interrupt();
             failure.printStackTrace();
-            return error(500,"storage","Import failed. Check storage and try again.");
+            String detail=failure.getMessage();
+            if(detail==null || detail.isBlank()) detail="Check storage and try again";
+            return error(500,"storage","Import failed. "+detail);
         } finally { busy.set(false); }
     }
 
@@ -146,14 +150,45 @@ final class ConceptImport {
 
     static class NoNewData extends Exception {}
     static long resolve(Map<Key,Long> ids,Key key) {
-        long id=ids.get(key);
+        Long id=ids.get(key);
+        if(id==null) throw new ApiError(409,"Import data is incomplete (missing "+Elem.typeName(key.kind)+" "+key.id+"). Try a slightly larger view.");
         if(id<0) throw new ApiError(409,"A required feature was deleted locally. Import cancelled to preserve your edits.");
         return id;
+    }
+
+    /** True when every node/member referenced by e is present in the downloaded set or already mapped. */
+    static boolean complete(Elem e, Map<Key,Long> ids) {
+        if(e.type=='w') {
+            if(e.nodes==null || e.nodes.length<2) return false;
+            for(long n:e.nodes) if(!ids.containsKey(new Key('n',n))) return false;
+            return true;
+        }
+        if(e.type=='r') {
+            if(e.members==null) return false;
+            for(var m:e.members) if(!ids.containsKey(new Key(m.type(),m.ref()))) return false;
+            return true;
+        }
+        return true;
     }
 
     static void store(GeoDb.Bulk b,Map<Key,Item> items,String bounds) throws Exception {
         Connection c=b.transaction();
         Map<Key,Long> ids=new HashMap<>();
+        // Seed the availability map with every downloaded OSM id so completeness checks
+        // can see nodes that will be reserved in this same transaction.
+        for(Key key:items.keySet()) ids.put(key,0L);
+        // Drop ways/relations whose dependencies were not in the download (common for
+        // relation members outside the bbox on the native map API). Nodes always import.
+        for(var it=items.entrySet().iterator();it.hasNext();) {
+            var entry=it.next();
+            Elem x=entry.getValue().elem;
+            if(x.type=='n') continue;
+            if(!complete(x,ids)) {
+                ids.remove(entry.getKey());
+                it.remove();
+            }
+        }
+        if(items.isEmpty()) throw new NoNewData();
         try(var find=c.prepareStatement("SELECT local_id FROM concept_sources WHERE kind=? AND osm_id=?");
             var add=c.prepareStatement("INSERT INTO concept_sources(kind,osm_id,local_id,cs,snapshot) VALUES(?,?,?,?,?)");
             var log=c.prepareStatement("INSERT INTO concept_imports VALUES(?,?,?,?)")) {
@@ -189,6 +224,8 @@ final class ConceptImport {
                 Elem x=entry.getValue().elem;
                 if(x.type!=kind) continue;
                 x.id=ids.get(entry.getKey());
+                if(x.nodes==null) x.nodes=new long[0];
+                if(x.members==null) x.members=new ArrayList<>();
                 for(int i=0;i<x.nodes.length;i++) x.nodes[i]=resolve(ids,new Key('n',x.nodes[i]));
                 x.members.replaceAll(m->new Elem.Member(m.type(),resolve(ids,new Key(m.type(),m.ref())),m.role()));
                 b.original(x);
