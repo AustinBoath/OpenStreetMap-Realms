@@ -12,13 +12,20 @@ else:
     subprocess.run(['git','init','-q',str(src)],check=True)
     subprocess.run(['git','fetch','--depth=1',URL+'.git',REV],cwd=src,check=True)
     subprocess.run(['git','checkout','-q','FETCH_HEAD'],cwd=src,check=True)
-    subprocess.run(['npm','install','--prefix',str(tools),'--ignore-scripts','--no-fund','--no-audit','sass@1.77.8','bootstrap@4.5.3'],check=True)
+    subprocess.run(['npm','install','--prefix',str(tools),'--ignore-scripts','--no-fund','--no-audit','sass@1.77.8','bootstrap@4.5.3','ngraph.path@1.5.0','ngraph.graph@20.1.2','esbuild@0.25.5'],check=True)
 if subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip()!=REV:
     raise ValueError('Unexpected OpenGeofiction revision')
 dest.mkdir(parents=True,exist_ok=True)
 assets=src/'app/assets'
 views=src/'app/views/layouts'
 mods=tools/'node_modules'
+for f in ('explore.js','explore.css'):
+    shutil.copy(f,dest/f)
+for dep in ('ngraph.path','ngraph.graph','ngraph.events'):
+    shutil.copy(mods/dep/'LICENSE',dest/(dep+'-LICENSE.txt'))
+shutil.copy('routing.js',tools/'routing.js')
+subprocess.run([str(mods/'.bin/esbuild'),str(tools/'routing.js'),'--bundle','--outfile='+str(dest/'router.js')],check=True)
+subprocess.run(['node','route_test.cjs',str((dest/'router.js').resolve())],check=True)
 shutil.copy(src/'LICENSE',dest/'LICENSE.txt')
 shutil.copy(mods/'bootstrap/LICENSE',dest/'bootstrap-license.txt')
 (dest/'source.txt').write_text(URL+'/tree/'+REV+'\nLocal map view adapted by OpenStreetMap Realms. See prepare_ogf.py in the Realms source.\n')
@@ -38,7 +45,7 @@ for name in set(re.findall(r'/static/ogf/images/([\w./-]+)',(dest/'screen.css').
 js=(assets/'javascripts/leaflet.map.js').read_text()
 js=js[:js.index('    var copyright')] + '''
     this.baseLayers = [L.tileLayer('/tiles/{z}/{x}/{y}.png', {
-      name:'Local planet',code:'B',keyid:'ogf-carto',maxZoom:19,maxNativeZoom:19,
+      name:'Local planet',code:'B',keyid:'ogf-carto',maxZoom:19,maxNativeZoom:19,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:3,
       attribution:document.getElementById('credits').innerHTML
     })];
 ''' + js[js.index('    this.on("layeradd"'):]
@@ -74,7 +81,7 @@ head="""<head><meta charset="utf-8"><meta name="viewport" content="width=device-
 <link rel="icon" href="@@FAVICON@@">
 <link rel="stylesheet" href="/static/leaflet/leaflet.css"><link rel="stylesheet" href="/static/ogf/screen.css">
 <style>
-#render-status{position:fixed;bottom:28px;left:12px;max-width:75vw;z-index:1200;padding:5px 10px;border-radius:4px;background:white;box-shadow:0 1px 6px #0003;font-size:13px}
+#render-status[hidden]{display:none}
 #render-status button{border:none;color:#800000;background:transparent;font-weight:bold}
 header nav.secondary{max-width:42%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 header h1{max-width:min(42vw,420px);padding:0 12px;display:flex;align-items:center}
@@ -82,13 +89,13 @@ header h1 a.geolink{display:block;max-width:100%;overflow:hidden;text-overflow:e
 header h1 .realm-logo{display:block;max-width:100%;width:auto;height:34px;object-fit:contain}
 @media(max-width:850px){header nav.secondary{display:none}header h1{max-width:calc(100vw - 218px);font-size:16px;padding:0 6px}}
 @media(max-width:400px){header nav.primary{padding:9px 0}header nav.primary .btn{padding:6px}header h1{max-width:calc(100vw - 174px)}}
-</style></head>"""
+</style><link rel="stylesheet" href="/static/ogf/explore.css"></head>"""
 site=site.replace('<%= render :partial => "layouts/head" %>',head).replace('<%= render :partial => "layouts/header" %>',header).replace('<%= render :partial => "layouts/content" %>',content)
 site+="""
 <aside id="render-status" role="status"><span id="carto">Loading map…</span> <button id="retry" hidden>Retry Carto</button></aside>
 <template id="credits">@@CREDITS@@</template>
 <script src="/static/leaflet/leaflet.js"></script><script src="/static/ogf/map.js"></script><script src="/static/ogf/zoom.js"></script>
-<script>@@SCRIPT@@</script></body></html>"""
+<script>@@SCRIPT@@</script><script src="/static/ogf/explore.js"></script></body></html>"""
 assert '<%' not in site and 'id="map"' in site and 'id="edit"' in site
 (dest/'index.html').write_text(site)
 for script in ('map.js','zoom.js'):

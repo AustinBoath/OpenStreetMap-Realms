@@ -43,6 +43,17 @@ with tempfile.TemporaryDirectory() as work, sync_playwright() as pw:
         assert "pending edits" in page.locator("#concept-message").inner_text()
         assert page.evaluate("context.history().hasChanges()")
         assert all(url.startswith(base+"/") for url in writes)
+        page.close()
+        viewer = chrome.new_page()
+        viewer.on("pageerror", lambda err: print("Viewer error",err))
+        viewer.goto(base+"/#map=18/-34.936/138.641",wait_until="domcontentloaded")
+        viewer.locator("#directions").click()
+        for term in ["Portrush Road","Portrush Road"]:
+            viewer.locator("#place").fill(term)
+            viewer.locator("#matches button").first.click()
+        viewer.wait_for_function("document.querySelector('#journey').textContent.includes('min')")
+        viewer.set_viewport_size({"width":375,"height":740})
+        assert viewer.locator("#directions").bounding_box()["x"] < 340
         chrome.close()
     finally:
         proc.terminate()

@@ -121,6 +121,8 @@ final class CartoRenderer implements AutoCloseable {
         return new Tile(preview.render(z,x,y),false);
     }
 
+    private record Key(int z,int x,int y) {}
+    private final LinkedHashMap<Key,byte[]> recent=new LinkedHashMap<>(128,.75f,true);
     private synchronized byte[] render(int z,int x,int y) throws Exception {
         if(closed||System.currentTimeMillis()<retryAfter)throw new ApiError(503,status);
         try{
@@ -134,6 +136,7 @@ final class CartoRenderer implements AutoCloseable {
             }else if(worker==null||!worker.isAlive())start();
             long current=db.dataVersion.get();
             if(version!=current){
+                recent.clear();
                 status="Local preview · Loading planet into Carto…";
                 if(WINDOWS){
                     worker=nativeSession.load(db,ocean);
@@ -147,12 +150,21 @@ final class CartoRenderer implements AutoCloseable {
                 if(!line().equals("ready"))throw new IOException("Import failed");
                 version=current;
             }
-            out.write(z+" "+x+" "+y+"\n");
+            var key=new Key(z,x,y);
+            if(recent.containsKey(key))return recent.get(key);
+            int side=WINDOWS && z>0 ? 2 : 1;
+            int left=x-x%side,top=y-y%side;
+            out.write(z+" "+left+" "+top+"\n");
             out.flush();
-            int length=Integer.parseInt(line());
-            if(length<8||length>4000000)throw new IOException("Invalid PNG length");
-            byte[] png=new byte[length];
-            in.readFully(png);
+            for(int j=0;j<side;j++)for(int i=0;i<side;i++){
+                int length=Integer.parseInt(line());
+                if(length<8||length>4000000)throw new IOException("Invalid PNG length");
+                byte[] part=new byte[length];
+                in.readFully(part);
+                recent.put(new Key(z,left+i,top+j),part);
+                if(recent.size()>128)recent.pollFirstEntry();
+            }
+            byte[] png=recent.get(key);
             failed=false;
             status="OpenStreetMap Carto 5.9.0 · Mapnik";
             return png;

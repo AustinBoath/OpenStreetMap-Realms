@@ -1,0 +1,13 @@
+.leaflet-container .realm-find{background:#fff;border-radius:5px;box-shadow:0 1px 6px #0003;width:min(342px,calc(100vw - 72px));font:14px/1.4 system-ui;color:#323232;overflow:hidden}
+.realm-find form,.realm-find .profiles{display:flex;align-items:stretch;margin:0;gap:2px}
+.realm-find input,.realm-find select{min-width:0;flex:1;border:0;padding:9px;background:#fff;color:#222}
+.realm-find button{border:0;padding:9px;background:#fff;color:#873d36;font-weight:600;cursor:pointer}
+.realm-find button:hover,.realm-find .picking,.realm-find button[aria-expanded=true]{background:#f8edea}
+.realm-find #matches{max-height:33vh;overflow:auto}
+.realm-find #matches button,.realm-find .endpoint{width:100%;text-align:left;border-top:1px solid #ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#303030}
+.realm-find #journey,.realm-find #matches:not(:empty){padding:7px}
+.realm-find #planner{border-top:1px solid #ddd}
+.realm-pin{background:#205398;color:#fff;border:2px solid white;border-radius:50%;text-align:center;font:bold 14px/22px system-ui;box-shadow:0 1px 3px #0005}
+#render-status{position:fixed;right:56px;top:68px;max-width:40vw;z-index:1001;padding:6px 9px;background:white;border-radius:4px;box-shadow:0 1px 5px #0002;font-size:12px}
+#render-status[hidden]{display:none}
+@media(max-width:760px){#render-status{top:auto;bottom:80px;right:9px;max-width:60vw}.realm-find button{padding:7px}}

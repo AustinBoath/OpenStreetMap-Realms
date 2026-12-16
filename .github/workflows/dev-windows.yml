@@ -60,7 +60,10 @@ jobs:
           set -euxo pipefail
           mkdir -p out-main dist/OpenStreetMap-Realms/{lib,runtime} build
           D=dist/OpenStreetMap-Realms
-          curl -fL --retry 3 https://repo.maven.apache.org/maven2/com/h2database/h2/2.2.220/h2-2.2.220.jar -o "$D/lib/h2.jar"
+          for mirror in repo.maven.apache.org/maven2 repo1.maven.org/maven2 maven-central.storage-download.googleapis.com/maven2; do
+            curl -fsSL --retry 2 "https://$mirror/com/h2database/h2/2.2.220/h2-2.2.220.jar" -o "$D/lib/h2.jar" && break
+          done
+          echo "978ab863018d3f965e38880571c36293ea8b10a8086194159c4d5d20b50f0a57  $D/lib/h2.jar" | sha256sum -c -
           go test ./...
           javac --release 21 -d out-main -cp "$D/lib/h2.jar" ./*.java
           jar --create --file "$D/lib/realms-1.3.0.jar" --main-class realms.Main -C out-main .

@@ -60,7 +60,7 @@ final class Pages {
             + "var map=new L.OSM.Map('map',{minZoom:0,maxZoom:19,zoomControl:false,worldCopyJump:true}).setView([la,lo],z);"
             + "map.updateLayers('B');L.OSM.zoom().addTo(map);var tl=map.baseLayers[0];"
             + "const retry=document.getElementById('retry');retry.onclick=async()=>{await fetch('/carto-retry',{method:'POST',headers:{'X-Realms-Retry':'1'}});retry.hidden=true;tl.redraw()};"
-            + "function cartoStatus(){fetch('/carto-status',{cache:'no-store'}).then(r=>r.json()).then(s=>{document.getElementById('carto').textContent=s.message;retry.hidden=!s.failed;}).catch(()=>{});}cartoStatus();setInterval(cartoStatus,2000);"
+            + "function cartoStatus(){fetch('/carto-status',{cache:'no-store'}).then(r=>r.json()).then(s=>{document.getElementById('carto').textContent=s.message;retry.hidden=!s.failed;document.getElementById('render-status').hidden=!s.failed;}).catch(()=>{});}cartoStatus();setInterval(cartoStatus,2000);"
             + "document.getElementById('export_tab').onclick=function(e){const b=map.getBounds();if((b.getNorth()-b.getSouth())*(b.getEast()-b.getWest())>0.25){e.preventDefault();alert('Zoom in to export a smaller area.');return}this.href='/api/0.6/map?bbox='+b.toBBoxString()};"
             + "fetch('/mods.json').then(r=>r.json()).then(mods=>{if(!mods.length)return;const controls=L.control.layers().addTo(map);"
             + "for(const mod of mods){const style={color:mod.color,weight:3,fillOpacity:.24};"
@@ -69,7 +69,7 @@ final class Pages {
             + "const title=document.createElement('span');title.textContent=mod.name;controls.addOverlay(layer,title.innerHTML);}});"
             + "function sync(){var c=map.getCenter(),zz=map.getZoom();history.replaceState(null,'','#map='+zz+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5));"
             + "document.getElementById('edit').href='/edit/#map='+Math.max(zz,16)+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5);}"
-            + "L.control.scale({maxWidth:160,metric:true,imperial:true}).addTo(map);"
+            + "L.control.scale({maxWidth:160,metric:true,imperial:false}).addTo(map);"
             + "map.on('moveend',sync);sync();var tv=null;"
             + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){tl.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
             ;
