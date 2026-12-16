@@ -8,6 +8,7 @@ import java.util.*;
 /** planet.json - everything that is configuration rather than map data. */
 final class PlanetMeta {
     String id, name;
+    volatile String websiteLogo = ""; // base64 PNG, empty follows the realm name
     String type = "SANDBOX";              // SANDBOX | ENDLESS_OCEAN | EARTH   (RANDOM / CUSTOM later)
     String engineVersion = Version.ENGINE;
     int format = Version.FORMAT;
@@ -27,6 +28,8 @@ final class PlanetMeta {
         PlanetMeta p = new PlanetMeta();
         p.id = dir.getFileName().toString();
         p.name = str(m, "name", p.id);
+        p.websiteLogo = str(m,"websiteLogo","");
+        if(p.websiteLogo.length()>200000 || !p.websiteLogo.matches("iVBORw0KGgo[A-Za-z0-9+/]*={0,2}")) p.websiteLogo="";
         p.type = str(m, "type", p.type);
         p.engineVersion = str(m, "engineVersion", p.engineVersion);
         p.format = (int) num(m, "format", p.format);
@@ -47,6 +50,7 @@ final class PlanetMeta {
     void save(Path dir) throws IOException {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", name);
+        if(!websiteLogo.isEmpty())m.put("websiteLogo",websiteLogo);
         m.put("type", type);
         m.put("engineVersion", engineVersion);
         m.put("format", (long) format);

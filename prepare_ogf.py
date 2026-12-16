@@ -50,9 +50,9 @@ def view(name):return (views/(name+'.html.erb')).read_text()
 site=view('site').split('<% if defined?')[0]
 site=site.replace('<%= I18n.locale %>','en').replace('<%= dir %>','ltr').replace('<%= body_class %>','site map-layout')
 header=view('_header').split('    <%= content_for :header')[0]
-header=header.replace('<%= root_path %>','/').replace('<%= image_path "osm_logo.svg" %>','/static/ogf/images/osm_logo.svg')
-header=re.sub(r'<%= image_tag .*?%>','<img src="/static/ogf/images/osm_logo.png" alt="" class="logo">',header)
-header=header.replace('<%= t "layouts.project_name.h1" %>','OpenGeofiction')
+header=header.replace('<%= root_path %>','/')
+header=re.sub(r'<picture>.*?</picture>\s*<%= t "layouts.project_name.h1" %>', '@@BRAND@@', header, flags=re.S)
+assert '@@BRAND@@' in header
 header+="""
     <div class="btn-group">
       <a class="btn btn-outline-primary geolink editlink" id="edit" href="/edit/">Edit</a>
@@ -60,7 +60,7 @@ header+="""
       <a class="btn btn-outline-primary geolink" id="export_tab" download="map.osm" href="#">Export</a>
     </div>
   </nav>
-  <nav class="secondary"><strong>@@PLANET@@</strong> · <a href="/connect">JOSM / API</a> · @@ACCOUNT@@</nav>
+  <nav class="secondary"><a href="/connect">JOSM / API</a> · @@ACCOUNT@@</nav>
 </header>"""
 layout=view('map')
 body=layout[layout.index('  <div id="sidebar">'):layout.index('    <% unless current_user')]
@@ -71,13 +71,17 @@ body+=layout[layout.index('  <div id="map-ui">'):layout.index('  <div id="attrib
 content=view('_content').split('<% if content_for?')[0].replace('<%= content_for :content_class %>','overlay-sidebar')+body+'</div>'
 head="""<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>@@PLANET@@ · OpenGeofiction</title>
-<link rel="icon" href="/static/ogf/images/osm_logo.svg">
+<link rel="icon" href="@@FAVICON@@">
 <link rel="stylesheet" href="/static/leaflet/leaflet.css"><link rel="stylesheet" href="/static/ogf/screen.css">
 <style>
 #render-status{position:fixed;bottom:28px;left:12px;max-width:75vw;z-index:1200;padding:5px 10px;border-radius:4px;background:white;box-shadow:0 1px 6px #0003;font-size:13px}
 #render-status button{border:none;color:#800000;background:transparent;font-weight:bold}
 header nav.secondary{max-width:42%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-@media(max-width:850px){header nav.secondary{display:none}header h1{font-size:0;padding:10px 2px}}
+header h1{max-width:min(42vw,420px);padding:0 12px;display:flex;align-items:center}
+header h1 a.geolink{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header h1 .realm-logo{display:block;max-width:100%;width:auto;height:34px;object-fit:contain}
+@media(max-width:850px){header nav.secondary{display:none}header h1{max-width:calc(100vw - 218px);font-size:16px;padding:0 6px}}
+@media(max-width:400px){header nav.primary{padding:9px 0}header nav.primary .btn{padding:6px}header h1{max-width:calc(100vw - 174px)}}
 </style></head>"""
 site=site.replace('<%= render :partial => "layouts/head" %>',head).replace('<%= render :partial => "layouts/header" %>',header).replace('<%= render :partial => "layouts/content" %>',content)
 site+="""

@@ -89,6 +89,7 @@ jobs:
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w -H=windowsgui" -o "$D/OpenStreetMap-Realms.exe" .
           cp README.txt NOTICE.txt "$D/"
           java -cp "out-main:$D/lib/h2.jar" realms.UpdaterTest
+          java -Djava.awt.headless=true -cp "out-main:$D/lib/h2.jar" realms.WebsiteLogoTest
           cp -r web/licenses "$D/"
           test -f "$D/runtime/bin/javaw.exe"
           test -f "$D/web/id/iD.min.js"

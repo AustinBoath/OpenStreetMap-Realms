@@ -61,3 +61,9 @@ LOCAL OPENGEOFICTION WEBSITE
   While the local renderer starts, a labelled preview keeps the planet usable.
   The temporary PostGIS mirror is rebuilt from local map objects and removed on normal shutdown.
   Realms switches to Mapnik automatically when ready. The preview never enters the Carto cache.
+
+WEBSITE BRANDING
+  The map header shows the realm name by default. Manage > Website settings works while the planet runs.
+  Upload a PNG or JPEG up to 5 MiB, check the preview and click OK. Refresh the map.
+  Choose Use realm name to reset. Planet settings > Website opens the same editor.
+  Logos are stored with the planet and included in local copies and backups.

@@ -79,6 +79,7 @@ final class Launcher extends JFrame {
         JButton more = button("Manage \u25BE",pine,cream);
         JPopupMenu pop = new JPopupMenu();
         item(pop, "Planet settings...", this::settings);
+        item(pop, "Website settings...", this::websiteSettings);
         item(pop, "Users...", this::users);
         pop.addSeparator();
         item(pop, "Rename...", this::rename);
@@ -399,6 +400,22 @@ final class Launcher extends JFrame {
 
     private void open(File f) { try { Desktop.getDesktop().open(f); } catch (Exception e) { error("Couldn't open " + f, e); } }
 
+    private void websiteSettings() {
+        PlanetMeta selected=sel();
+        if(selected==null)return;
+        try{
+            PlanetMeta p=pm.get(selected.id);
+            WebsiteLogo editor=new WebsiteLogo(p);
+            if(JOptionPane.showConfirmDialog(this,editor,"Website · "+p.name,JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
+            editor.apply(p);
+            p.save(pm.dir(p.id));
+            PlanetRuntime active=running.get(p.id);
+            if(active!=null)editor.apply(active.meta);
+            refresh();
+            status.setText("Website saved. Refresh any open map.");
+        }catch(Exception e){error("Couldn’t save website settings.",e);}
+    }
+
     private void settings() {
         PlanetMeta m = sel();
         if (m == null || !ensureStopped(m, "change its settings")) return;
@@ -413,7 +430,7 @@ final class Launcher extends JFrame {
             tiles.setSelectedIndex(p.tileUpdate.equals("MINUTE") ? 1 : 0);
             JPanel pn = new JPanel(new GridLayout(0, 2, 6, 6));
             JCheckBox autoLogin = new JCheckBox("Automatically sign in from desktop launcher", p.autoLogin);
-            pn.add(new JLabel("Access")); pn.add(access); pn.add(autoLogin);
+            pn.add(new JLabel("Access")); pn.add(access); pn.add(new JLabel("Desktop sign-in")); pn.add(autoLogin);
             pn.add(new JLabel("Registration")); pn.add(reg);
             pn.add(new JLabel("Map tile updates")); pn.add(tiles);
             pn.add(new JLabel("Port")); pn.add(port);
@@ -421,7 +438,12 @@ final class Launcher extends JFrame {
             pn.add(new JLabel("Start position: longitude")); pn.add(lon);
             pn.add(new JLabel("Start zoom (0-19)")); pn.add(zoom);
             pn.add(new JLabel("Memory MB (applies on next launch of the app)")); pn.add(mem);
-            if (JOptionPane.showConfirmDialog(this, pn, "Settings - " + p.name, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            WebsiteLogo website=new WebsiteLogo(p);
+            JTabbedPane tabs=new JTabbedPane();
+            tabs.addTab("Planet",pn);
+            tabs.addTab("Website",website);
+            if (JOptionPane.showConfirmDialog(this, tabs, "Settings - " + p.name, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            website.apply(p);
             p.autoLogin = autoLogin.isSelected();
             p.accessMode = new String[]{"PRIVATE", "PUBLIC", "OPEN"}[access.getSelectedIndex()];
             p.registration = reg.isSelected() ? "OPEN" : "CLOSED";

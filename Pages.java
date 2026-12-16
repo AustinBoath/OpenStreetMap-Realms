@@ -73,8 +73,12 @@ final class Pages {
             + "map.on('moveend',sync);sync();var tv=null;"
             + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){tl.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
             ;
-        return page.replace("@@SCRIPT@@",script).replace("@@CREDITS@@",credits)
-            .replace("@@ACCOUNT@@",account).replace("@@PLANET@@",name);
+        String png=m.websiteLogo;
+        String icon=png.isEmpty()?"/static/ogf/images/osm_logo.svg":"data:image/png;base64,"+png;
+        String brand=png.isEmpty()?name:"<img class='realm-logo' src='"+icon+"' alt='"+name+"'>";
+        var values=java.util.Map.of("SCRIPT",script,"CREDITS",credits,"ACCOUNT",account,"PLANET",name,"BRAND",brand,"FAVICON",icon);
+        return java.util.regex.Pattern.compile("@@([A-Z]+)@@").matcher(page)
+            .replaceAll(match->java.util.regex.Matcher.quoteReplacement(values.get(match.group(1))));
     }
 
     /** The iD editor page, wired to this planet. */
