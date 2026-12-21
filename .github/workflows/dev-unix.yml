@@ -1,0 +1,149 @@
+name: macOS and Linux desktop preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  common:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile and test shared application
+        run: |
+          set -euxo pipefail
+          mkdir -p out-main payload/lib build
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/h2database/h2/2.2.220/h2-2.2.220.jar -o payload/lib/h2.jar
+          echo "978ab863018d3f965e38880571c36293ea8b10a8086194159c4d5d20b50f0a57  payload/lib/h2.jar" | sha256sum -c -
+          javac --release 21 -d out-main -cp payload/lib/h2.jar ./*.java
+          jar --create --file payload/lib/realms-1.3.0.jar --main-class realms.Main -C out-main .
+          java -cp "out-main:payload/lib/h2.jar" realms.ConceptTest
+          java -Djava.awt.headless=true -cp "out-main:payload/lib/h2.jar" realms.WebsiteLogoTest
+          cp prepare_web.py prepare_earth.py build/
+          python3 build/prepare_web.py
+          python3 prepare_ogf.py
+          python3 build/prepare_earth.py
+          python3 prepare_carto.py
+          mkdir payload/carto
+          tar --exclude=.git -C carto-upstream -cf - . | tar -C payload/carto -xf -
+          cp -r web data payload/
+          cp NOTICE.txt payload/
+          cp -r web/licenses payload/
+          echo "$GITHUB_RUN_NUMBER" > payload/build-number.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-desktop
+          path: payload/
+          if-no-files-found: error
+  package:
+    needs: common
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-14, platform: macos, arch: arm64 }
+          - { runner: macos-15-intel, platform: macos, arch: x64 }
+          - { runner: ubuntu-24.04, platform: linux, arch: x64 }
+          - { runner: ubuntu-24.04-arm, platform: linux, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-desktop
+          path: payload
+      - name: Bundle native Java runtime and launcher
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p dist
+          if [ "${{ matrix.platform }}" = macos ]; then
+            APP="dist/OpenStreetMap Realms.app"
+            D="$APP/Contents/Resources"
+            mkdir -p "$D" "$APP/Contents/MacOS"
+            L="$APP/Contents/MacOS/OpenStreetMap-Realms"
+            cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>OpenStreetMap-Realms</string>
+          <key>CFBundleIdentifier</key><string>com.austinboath.openstreetmaprealms</string>
+          <key>CFBundleName</key><string>OpenStreetMap Realms</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>1.3.0</string>
+          <key>CFBundleVersion</key><string>1.3.0</string>
+          <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          else
+            D=dist/OpenStreetMap-Realms
+            mkdir -p "$D"
+            L="$D/OpenStreetMap-Realms"
+          fi
+          cp -R payload/. "$D/"
+          "$JAVA_HOME/bin/jlink" --add-modules ALL-MODULE-PATH --no-man-pages --no-header-files --output "$D/runtime"
+          cat > "$L" <<'LAUNCH'
+          #!/bin/sh
+          set -eu
+          HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+          if [ -d "$HERE/../Resources/runtime" ]; then
+            ROOT=$(CDPATH= cd -- "$HERE/../Resources" && pwd)
+          else
+            ROOT="$HERE"
+          fi
+          export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
+          cd "$ROOT"
+          exec "$ROOT/runtime/bin/java" -Xmx1g -Dfile.encoding=UTF-8 "-Drealms.web=$ROOT/web" "-Drealms.data=$ROOT/data" "-Drealms.install=$ROOT" -cp "$ROOT/lib/realms-1.3.0.jar:$ROOT/lib/h2.jar" realms.Main "$@"
+          LAUNCH
+          chmod +x "$L"
+          "$D/runtime/bin/java" -version
+          "$D/runtime/bin/java" -Djava.awt.headless=true "-Drealms.web=$PWD/$D/web" "-Drealms.data=$PWD/$D/data" -cp "$D/lib/realms-1.3.0.jar:$D/lib/h2.jar" realms.ConceptTest
+          cat > "$D/README.txt" <<'README'
+          OpenStreetMap Realms 1.3.0 - macOS/Linux preview
+          macOS: open the app from Applications after copying it from the disk image.
+          Linux: extract the entire archive and run ./OpenStreetMap-Realms.
+          Java is bundled. Official local Carto requires a running Linux-container Docker engine; without it the app uses local preview tiles.
+          Planet data is stored in ~/.openstreetmap-realms.
+          In-app updates are Windows-only; download subsequent platform releases manually.
+          macOS builds are unsigned by a Developer ID and not notarized.
+          README
+          if [ "${{ matrix.platform }}" = macos ]; then
+            codesign --force --deep --sign - "$APP"
+            hdiutil create -volname "OpenStreetMap Realms" -srcfolder "$APP" -ov -format UDZO "dist/OpenStreetMap-Realms-macos-${{ matrix.arch }}.dmg"
+          else
+            tar -C dist -czf "dist/OpenStreetMap-Realms-linux-${{ matrix.arch }}.tar.gz" OpenStreetMap-Realms
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+            dist/*.tar.gz
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: release
+          merge-multiple: true
+      - name: Publish preview with checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum *.dmg *.tar.gz > SHA256SUMS.txt
+          gh release create "unix-dev-${GITHUB_RUN_NUMBER}" *.dmg *.tar.gz SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "OpenStreetMap Realms macOS and Linux preview ${GITHUB_RUN_NUMBER}" --notes "Bundled Java 21, Apple Silicon and Intel macOS, Linux x64 and ARM64. Official Carto currently requires Docker; preview tiles work without it. Manual updates. macOS ad-hoc signed, not notarized."
