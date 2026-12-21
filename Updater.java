@@ -122,6 +122,14 @@ final class Updater {
     }
 
     static void attach(Launcher window,JLabel label,JButton button){
+        if (!System.getProperty("os.name","").startsWith("Windows")) {
+            button.setText("Download updates");
+            button.addActionListener(e -> {
+                try { java.awt.Desktop.getDesktop().browse(URI.create("https://github.com/"+REPO+"/releases")); }
+                catch(Exception ex) { JOptionPane.showMessageDialog(window,"Download updates from https://github.com/"+REPO+"/releases"); }
+            });
+            return;
+        }
         new Updater(window,label,button);
     }
     final Launcher window;
