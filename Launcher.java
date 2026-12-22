@@ -287,7 +287,7 @@ final class Launcher extends JFrame {
         showDetails();
     }
 
-    private static String label(String t) { if(t.equals("concept"))return "Concept Mode"; if(t.startsWith("RANDOM_COUNTRY"))return "Single country"; if(t.startsWith("RANDOM_CONTINENTAL"))return "Continental world"; if(t.startsWith("BACKUP_"))return t.startsWith("BACKUP_OGF")?"OGF backup":"OSM backup"; return t.equals("SANDBOX") ? "Sandbox (endless land)" : t.equals("ENDLESS_OCEAN") ? "Endless ocean" : t.equals("EARTH") ? "Earth (Natural Earth data)" : t; }
+    private static String label(String t) { if(t.equals("MINECRAFT"))return "Minecraft"; if(t.equals("concept"))return "Concept Mode"; if(t.startsWith("RANDOM_COUNTRY"))return "Single country"; if(t.startsWith("RANDOM_CONTINENTAL"))return "Continental world"; if(t.startsWith("BACKUP_"))return t.startsWith("BACKUP_OGF")?"OGF backup":"OSM backup"; return t.equals("SANDBOX") ? "Sandbox (endless land)" : t.equals("ENDLESS_OCEAN") ? "Endless ocean" : t.equals("EARTH") ? "Earth (Natural Earth data)" : t; }
 
     private void showDetails() {
         int i = table.getSelectedRow();
@@ -329,7 +329,7 @@ final class Launcher extends JFrame {
     private void newPlanet() {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
         JPasswordField p1 = new JPasswordField("1234",24), p2 = new JPasswordField("1234",24);
-        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap", "Concept Mode - Earth with editable OpenStreetMap imports"});
+        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap", "Concept Mode - Earth with editable OpenStreetMap imports","Minecraft - JourneyMap (Fabric 26.2)"});
         var presets=Mods.list().stream().filter(m->m.enabled()&&!m.country().isEmpty()).toList();
         for(var mod:presets)type.addItem("Mod · "+mod.name());
         JPanel pn = new JPanel(new GridLayout(0, 1, 4, 4));
@@ -352,13 +352,17 @@ final class Launcher extends JFrame {
                     if(chosen==null)return;
                 }
                 if(type.getSelectedIndex()==5)chosen="concept";
-                if(type.getSelectedIndex()>=6)chosen=presets.get(type.getSelectedIndex()-6).country();
+                if(type.getSelectedIndex()==6)chosen="MINECRAFT";
+                if(type.getSelectedIndex()>=7)chosen=presets.get(type.getSelectedIndex()-7).country();
                 final String t=chosen;
                 String n = name.getText(), u = user.getText(), pw = new String(p1.getPassword());
                 Accounts.validateNewAccount(u, pw);
                 if (n.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
+                Path day=t.equals("MINECRAFT")?MinecraftWorld.choose(this):null;
+                if(t.equals("MINECRAFT") && day==null)return;
                 busy("Creating \"" + n + "\"...", () -> {
-                    try { pm.create(n, t, u, pw, (pct, msg) -> SwingUtilities.invokeLater(() -> status.setText("Generating world... " + pct + "%  -  " + msg))); }
+                    try { PlanetMeta created=pm.create(n, t, u, pw, (pct, msg) -> SwingUtilities.invokeLater(() -> status.setText("Generating world... " + pct + "%  -  " + msg)));
+                        if(day!=null) MinecraftWorld.link(pm.dir(created.id),created,day); }
                     catch (Exception e) { throw new RuntimeException(e); }
                 }, null);
                 return;

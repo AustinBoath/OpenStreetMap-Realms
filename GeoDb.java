@@ -59,6 +59,8 @@ final class GeoDb implements AutoCloseable {
     Connection conn() throws SQLException { return pool.getConnection(); }
 
     private static final String[] SCHEMA = {
+        "CREATE TABLE IF NOT EXISTS mc_roads(edge VARCHAR PRIMARY KEY)",
+        "CREATE TABLE IF NOT EXISTS mc_chunks(filename VARCHAR PRIMARY KEY,cells VARBINARY(256))",
         "CREATE TABLE IF NOT EXISTS concept_imports(cs BIGINT PRIMARY KEY, bounds VARCHAR, imported_at BIGINT, attribution VARCHAR)",
         "CREATE TABLE IF NOT EXISTS concept_sources(kind CHAR(1), osm_id BIGINT, local_id BIGINT, cs BIGINT, snapshot VARCHAR, PRIMARY KEY(kind,osm_id), UNIQUE(kind,local_id))",
         "CREATE TABLE IF NOT EXISTS meta(k VARCHAR(100) PRIMARY KEY, v VARCHAR(1000))",
@@ -948,7 +950,7 @@ final class GeoDb implements AutoCloseable {
     void eraseMapData() throws SQLException {
         synchronized (writeLock) {
             try (Connection c = conn(); Statement s = c.createStatement()) {
-                for (String t : new String[]{"concept_sources", "concept_imports", "rel_members", "way_nodes", "relations", "ways", "nodes", "node_hist", "way_hist", "rel_hist", "changesets"}) s.execute("DELETE FROM " + t);
+                for (String t : new String[]{"mc_roads","mc_chunks", "concept_sources", "concept_imports", "rel_members", "way_nodes", "relations", "ways", "nodes", "node_hist", "way_hist", "rel_hist", "changesets"}) s.execute("DELETE FROM " + t);
                 for (AtomicLong n : next) n.set(0);
                 long v = dataVersion.incrementAndGet();
                 s.execute("MERGE INTO meta(k,v) KEY(k) VALUES('dataVersion','" + v + "')");

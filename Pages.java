@@ -60,7 +60,7 @@ final class Pages {
             + "var map=new L.OSM.Map('map',{minZoom:0,maxZoom:19,zoomControl:false,worldCopyJump:true}).setView([la,lo],z);"
             + "map.updateLayers('B');L.OSM.zoom().addTo(map);"
             + "var planetTiles=map.baseLayers[0], osmTiles=map.baseLayers[1], activeBase=planetTiles;"
-            + "var layersControl=L.control.layers({'This planet':planetTiles,'OpenStreetMap':osmTiles},{},{position:'topright'}).addTo(map);"
+            + (m.minecraft()?MinecraftLayers.VIEWER:"var layersControl=L.control.layers({'This planet':planetTiles,'OpenStreetMap':osmTiles},{},{position:'topright'}).addTo(map);")
             + "map.on('baselayerchange',function(e){activeBase=e.layer;});"
             + "const retry=document.getElementById('retry');retry.onclick=async()=>{await fetch('/carto-retry',{method:'POST',headers:{'X-Realms-Retry':'1'}});retry.hidden=true;if(activeBase===planetTiles)planetTiles.redraw();};"
             + "function cartoStatus(){fetch('/carto-status',{cache:'no-store'}).then(r=>r.json()).then(s=>{document.getElementById('carto').textContent=s.message;retry.hidden=!s.failed;document.getElementById('render-status').hidden=!s.failed;}).catch(()=>{});}cartoStatus();setInterval(cartoStatus,2000);"
@@ -74,9 +74,10 @@ final class Pages {
             + "document.getElementById('edit').href='/edit/#map='+Math.max(zz,16)+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5);}"
             + "L.control.scale({maxWidth:160,metric:true,imperial:false}).addTo(map);"
             + "map.on('moveend',sync);sync();var tv=null;"
-            + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){planetTiles.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
+            + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){planetTiles.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);if(typeof ink!=='undefined')ink.setUrl(planetTiles._url);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
             + (m.concept() ? conceptViewerLoad() : "")
             ;
+        if(m.minecraft())script=script.replace("toFixed(5)","toFixed(7)");
         String png=m.websiteLogo;
         String icon=png.isEmpty()?"/static/ogf/images/osm_logo.svg":"data:image/png;base64,"+png;
         String brand=png.isEmpty()?name:"<img class='realm-logo' src='"+icon+"' alt='"+name+"'>";
@@ -114,11 +115,11 @@ final class Pages {
             + "<style>html,body{height:100%;margin:0}#id-container{height:100%}</style></head><body><div id=\"id-container\"></div><script>"
             + "try{localStorage.setItem('sawSplash','true');}catch(e){}"
             + "if(!/map=/.test(location.hash)){location.hash='#map=" + (int) z + "/" + m.lat + "/" + m.lon + "';}"
-            + "if(!/background=/.test(location.hash)){location.hash=location.hash+'&background=realms-planet';}"
+            + "if(!/background=/.test(location.hash)){location.hash=location.hash+'&background="+(m.minecraft()?"journeymap":"realms-planet")+"';}"
             + "var container=document.getElementById('id-container');var s=document.createElement('script');s.src='iD.min.js';s.onload=s.onerror=function(){"
             + "if(typeof iD==='undefined'||!iD.utilDetect().support){container.innerHTML='Sorry, your browser is not supported.';return;}"
             + "var context=iD.coreContext().assetPath('').containerNode(container);window.context=context;context.init();};document.head.appendChild(s);"
-            + "</script>" + (m.concept()?ConceptImport.toolbar():"") + "</body></html>";
+            + "</script>" + (m.minecraft()?MinecraftLayers.TRACE:"") + (m.concept()?ConceptImport.toolbar():"") + "</body></html>";
     }
 
     static String connect(PlanetMeta m, String origin) {

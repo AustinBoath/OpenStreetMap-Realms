@@ -1,0 +1,95 @@
+package realms;
+
+import java.nio.file.*;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import javax.imageio.ImageIO;
+import static realms.MinecraftWorld.*;
+
+public class MinecraftTest {
+    static void check(boolean result){if(!result)throw new AssertionError();}
+    public static void main(String[] args)throws Exception{
+        Path root=Files.createTempDirectory("minecraft-test");
+        try {
+            var pm=new PlanetManager(root);
+            var meta=pm.create("Overworld","MINECRAFT","admin","1234");
+            Path day=Files.createDirectories(root.resolve("world/day"));
+            Path samples=Files.createDirectories(day.resolveSibling("realms-water"));
+            var image=new BufferedImage(512,512,BufferedImage.TYPE_INT_ARGB);
+            image.setRGB(511,0,0xff117733);
+            ImageIO.write(image,"png",day.resolve("-1,0.png").toFile());
+            link(pm.dir(meta.id),meta,day);
+            check(pm.get(meta.id).minecraft() && meta.zoom==16);
+            byte[] a=new byte[256];
+            a[15]=3;
+            for(int i=32;i<80;i++)a[i]=2;
+            a[49]=0;
+            Files.write(samples.resolve("-1,0.bin"),a);
+            try(var db=new GeoDb(pm.dir(meta.id).resolve("db"));var world=new MinecraftWorld(day,db,1)){
+                world.sync();
+                var tile=ImageIO.read(new ByteArrayInputStream(world.tile(19,262143,262144)));
+                check(tile.getRGB(255,0)==0xff117733 && tile.getRGB(251,0)==0);
+                Files.write(samples.resolve("0,0.bin"),new byte[256]);
+                world.sync();
+                long version=db.dataVersion.get();
+                world.sync();check(db.dataVersion.get()==version);
+                var map=db.map(-.001,-.001,.001,.001);
+                double surface=0;
+                int coast=0;
+                for(var e:map){
+                    if("coastline".equals(e.tags.get("natural")))coast++;
+                    if(!"river".equals(e.tags.get("water")))continue;
+                    check(e.nodes[0]==e.nodes[e.nodes.length-1]);
+                    double area=0;
+                    for(int i=1;i<e.nodes.length;i++){
+                        var p=db.get('n',e.nodes[i-1]);var q=db.get('n',e.nodes[i]);
+                        area+=Math.round(p.lon/1e7/lon(1))*(Math.round(q.lat/1e7/lat(1))-Math.round(p.lat/1e7/lat(1)));
+                    }
+                    surface+=Math.abs(area);
+                }
+                check(coast==3 && surface==47);
+                byte[] west=new byte[256],east=new byte[256];
+                for(int i=0;i<11;i++){
+                    for(int k=0;k<7;k++){
+                        int col=10+i;
+                        (col<16?west:east)[k*16+(col%16)]=(byte)(k==3 && i%3==0?6:5);
+                    }
+                }
+                west[15*16]=5;
+                for(int i=0;i<10;i++)west[12*16+i]=5;
+                for(int i=0;i<6;i++)west[9*16+i]=4;
+                Files.write(samples.resolve("1,0.bin"),west);
+                world.sync();
+                check(db.map(-.001,-.001,.001,.001).stream().noneMatch(e->"paved".equals(e.tags.get("surface"))));
+                Files.write(samples.resolve("2,0.bin"),east);
+                world.sync();
+                var roads=db.map(-.001,-.001,.001,.001);
+                check(roads.stream().filter(e->"paved".equals(e.tags.get("surface"))).count()==1);
+                check(roads.stream().filter(e->"gravel".equals(e.tags.get("surface"))).count()==1);
+                var road=roads.stream().filter(e->"paved".equals(e.tags.get("surface"))).findFirst().orElseThrow();
+                check(road.nodes.length==2);
+                check(db.get('n',road.nodes[0]).lat==Math.round(lat(3.5)*1e7));
+                check(db.get('n',road.nodes[1]).lon==Math.round(lon(37)*1e7));
+                version=db.dataVersion.get();
+                try(var again=new MinecraftWorld(day,db,1)){
+                    again.sync();check(db.dataVersion.get()==version);
+                }
+            }
+            var file=root.resolve("news");
+            check(ReleaseNotes.due(file,"1"));
+            Files.writeString(file,"1");
+            check(!ReleaseNotes.due(file,"1") && ReleaseNotes.due(file,"2"));
+            check(Pages.editor(meta).contains("background=journeymap"));
+            check(!Pages.editor(new PlanetMeta()).contains("journeymap"));
+            if(args.length>0){
+                meta.port=21937;
+                try(var rt=new PlanetRuntime(meta,pm.dir(meta.id))){
+                    rt.start();
+                    System.out.println(rt.url());
+                    Thread.sleep(600000);
+                }
+            }
+            System.out.println("Minecraft tests passed");
+        }finally{PlanetManager.deleteTree(root);}
+    }
+}

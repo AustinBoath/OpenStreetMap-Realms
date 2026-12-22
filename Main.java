@@ -21,6 +21,6 @@ public final class Main {
         }
         try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); } catch (Exception ignored) {}
         Files.createDirectories(Dirs.planets());
-        SwingUtilities.invokeLater(() -> { new Launcher().setVisible(true); });
+        SwingUtilities.invokeLater(() -> { Launcher window=new Launcher(); window.setVisible(true); ReleaseNotes.onLaunch(window); });
     }
 }

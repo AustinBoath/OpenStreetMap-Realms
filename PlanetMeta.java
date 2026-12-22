@@ -74,6 +74,7 @@ final class PlanetMeta {
 
     private static double num(Map<String, Object> m, String k, double d) { Object o = m.get(k); return o instanceof Number ? ((Number) o).doubleValue() : d; }
 
+    boolean minecraft() { return "MINECRAFT".equals(type); }
     boolean concept() { return "concept".equals(type); }
     boolean isOceanWorld() { return concept() || "ENDLESS_OCEAN".equals(type) || "EARTH".equals(type) || type.startsWith("RANDOM_"); }
 }

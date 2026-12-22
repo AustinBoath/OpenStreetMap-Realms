@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "realms_bridge",
+  "version": "1.0.0",
+  "name": "OpenStreetMap Realms • JourneyMap Bridge",
+  "environment": "client",
+  "entrypoints": {"client":["realms.bridge.RealmsBridge"]},
+  "depends": {"minecraft":"26.2", "fabricloader":">=0.19.2", "fabric-api":"*", "journeymap":"*", "java":">=25"}
+}

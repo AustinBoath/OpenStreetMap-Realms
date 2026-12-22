@@ -74,7 +74,7 @@ final class PlanetManager {
 
     PlanetMeta create(String name, String type, String adminUser, String adminPass, EarthImporter.Progress progress) throws Exception {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
-        if (!type.matches("BACKUP_(OGF|OSM)_[1-9][0-9]{0,10}") && !type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !(type.equals("EARTH") || type.equals("concept")) && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2}(_[0-3]_-?[0-9]{1,19})?)?"))
+        if (!type.matches("BACKUP_(OGF|OSM)_[1-9][0-9]{0,10}") && !type.equals("MINECRAFT") && !type.equals("SANDBOX") && !type.equals("ENDLESS_OCEAN") && !(type.equals("EARTH") || type.equals("concept")) && !type.matches("RANDOM_CONTINENTAL_[4-8](_[0-9]{2,3})?|RANDOM_COUNTRY_[0-9]{1,6}(_-?[0-9]{1,2}(_[0-3]_-?[0-9]{1,19})?)?"))
             throw new IllegalArgumentException("Planet type " + type + " is not available yet.");
         if ((type.equals("EARTH") || type.equals("concept")) && !EarthImporter.available(Dirs.data().resolve("earth")))
             throw new IllegalArgumentException("The Earth data files are missing from " + Dirs.data().resolve("earth") + ".");
@@ -83,6 +83,7 @@ final class PlanetManager {
         p.name = name.trim();
         p.accessMode = "OPEN"; p.registration = "OPEN"; p.autoLogin = true;
         p.type = type;
+        if (p.minecraft()) p.zoom=16;
         p.id = uniqueId(slug(p.name));
         p.port = freePort();
         p.seed = new Random().nextLong();

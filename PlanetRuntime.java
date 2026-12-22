@@ -16,6 +16,7 @@ final class PlanetRuntime implements AutoCloseable {
     final PlanetMeta meta;
     final Path dir;
     GeoDb db;
+    MinecraftWorld minecraft;
     private final MapTools mapTools=new MapTools();
     final ConceptImport importer;
     Accounts acc;
@@ -74,6 +75,12 @@ final class PlanetRuntime implements AutoCloseable {
         pool = Executors.newCachedThreadPool(r -> { Thread t = new Thread(r, "planet-" + meta.id); t.setDaemon(true); return t; });
         http.setExecutor(pool);
         http.createContext("/", this::handle);
+        if(meta.minecraft() && Files.isRegularFile(dir.resolve("journeymap.path"))){
+            Path day=Path.of(Files.readString(dir.resolve("journeymap.path")));
+            long owner=acc.list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id();
+            minecraft=new MinecraftWorld(day,db,owner);
+            minecraft.start();
+        }
         http.start();
         startedAt = System.currentTimeMillis();
     }
@@ -138,6 +145,7 @@ final class PlanetRuntime implements AutoCloseable {
     }
 
     @Override public void close() {
+        if(minecraft!=null)minecraft.close();
         if (flusher != null) { flusher.shutdownNow(); flusher = null; }
         if (db != null) flushPending();                       // never leave the cache out of step with the data
         synchronized (tileWait) { tileWait.notifyAll(); }
@@ -325,6 +333,25 @@ final class PlanetRuntime implements AutoCloseable {
         if (path.equals("/carto-status")) {
             requireRead(ex);
             text(ex,200,"application/json",Json.compact(Map.of("message",tiles.status,"failed",tiles.failed)));
+            return;
+        }
+        if(meta.minecraft() && path.equals("/edit/data/imagery.min.json")){
+            requireRead(ex);
+            text(ex,200,"application/json",MinecraftLayers.IMAGERY);
+            return;
+        }
+        if(minecraft!=null && path.startsWith("/minecraft/")){
+            requireRead(ex);
+            ex.getResponseHeaders().set("Cache-Control","no-store");
+            if(path.equals("/minecraft/status")){
+                text(ex,200,"text/plain",minecraft.status);
+                return;
+            }
+            var tile=java.util.regex.Pattern.compile("/minecraft/([0-9]{2})/([0-9]{1,7})/([0-9]{1,7})[.]png").matcher(path);
+            if(!tile.matches())throw new ApiError(404,"Bad Minecraft tile");
+            int z=Integer.parseInt(tile.group(1)),x=Integer.parseInt(tile.group(2)),y=Integer.parseInt(tile.group(3));
+            if(z<14 || z>22 || x>=(1<<z) || y>=(1<<z))throw new ApiError(404,"Outside map");
+            send(ex,200,"image/png",minecraft.tile(z,x,y));
             return;
         }
         if (path.startsWith("/tiles/")) { tile(ex, path); return; }

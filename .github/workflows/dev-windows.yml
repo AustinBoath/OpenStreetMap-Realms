@@ -66,6 +66,8 @@ jobs:
           echo "978ab863018d3f965e38880571c36293ea8b10a8086194159c4d5d20b50f0a57  $D/lib/h2.jar" | sha256sum -c -
           go test ./...
           javac --release 21 -d out-main -cp "$D/lib/h2.jar" ./*.java
+          cp minecraft/Realms-Bridge-26.2.jar out-main/
+          java -Djava.awt.headless=true -cp "out-main:$D/lib/h2.jar" realms.MinecraftTest
           jar --create --file "$D/lib/realms-1.3.0.jar" --main-class realms.Main -C out-main .
           cp prepare_web.py prepare_earth.py build/
           python3 build/prepare_web.py
