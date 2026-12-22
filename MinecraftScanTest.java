@@ -67,5 +67,24 @@ final class MinecraftScanTest {
         }
         check(run(planet,meta,new Plan(folder,Bounds.ALL),()->false,v->{}).added()==0);
         check(Arrays.equals(before,Files.readAllBytes(original)));
+
+        // A stale count in a 2.2.220 layout. The two set bits mark retired pages.
+        String layout="chunk:1,block:2,len:1,pages:5,livePages:2,occupancy:03";
+        try{new MinecraftStore().createChunk(layout);throw new AssertionError("Invalid count accepted");}
+        catch(org.h2.mvstore.MVStoreException expected){check(MinecraftRecovery.damaged(expected));}
+        String corrected=MinecraftStore.reconcile(layout);
+        check(corrected.endsWith("livePages:3"));
+        new MinecraftStore().createChunk(corrected);
+        check(MinecraftStore.reconcile(corrected).equals(corrected));
+        Path dbFile=planet.resolve("db/geo.mv.db");
+        byte[] unchanged=Files.readAllBytes(dbFile);
+        var recovered=MinecraftRecovery.recover(pm,meta.id,msg->{});
+        check(recovered.chunks()==2 && !recovered.rollback());
+        check(!meta.id.equals(recovered.planet().id) && meta.port!=recovered.planet().port);
+        Path copy=pm.dir(recovered.planet().id);
+        check(Files.isRegularFile(copy.resolve("survey/-1,0.png")));
+        check(MinecraftRecovery.verify(copy.resolve("db"),-1,true)==2);
+        check(Arrays.equals(unchanged,Files.readAllBytes(dbFile)));
+        check(!pm.backup(meta.id,"before-minecraft-scan").equals(pm.backup(meta.id,"before-minecraft-scan")));
     }
 }

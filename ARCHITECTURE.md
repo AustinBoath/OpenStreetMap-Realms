@@ -61,7 +61,7 @@ Roles: admin, moderator, mapper (edit), viewer (read-only). `registration`: OPEN
 
 ## Validation evidence (what was actually measured/run)
 - **H2 2.2.220**: 1,000,000 nodes inserted in ~38 s; bbox queries 0.4-3.3 ms; 4 concurrent reader threads ~100k queries / 2 s.
-  File size 630 MB uncompacted -> **34 MB** with `SHUTDOWN COMPACT` (1.3 s). The engine compacts on planet close and commits in chunks.
+  File size 630 MB uncompacted -> **34 MB** with `SHUTDOWN COMPACT` (1.3 s). Historical benchmark only. Current builds use H2 2.4.240, checkpoint and shut down without a forced full rewrite.
   SQLite JDBC could not be validated: the only copy obtainable here has no Windows natives.
 - **JavaFX**: not obtainable for Windows in this build environment (no Maven Central / Gluon access) -> Swing launcher.
 - **Automated**: `DbTest` (database layer), `Milestone1Test` (full flow over HTTP), `RenderTest`/`LauncherShot` (visual checks).

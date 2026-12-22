@@ -55,7 +55,7 @@ final class PlanetManager {
         return s.isEmpty() ? "planet" : s;
     }
 
-    private String uniqueId(String base) {
+    String uniqueId(String base) {
         String id = base;
         for (int n = 2; Files.exists(root.resolve(id)); n++) id = base + "-" + n;
         return id;
@@ -143,22 +143,26 @@ final class PlanetManager {
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date());
         String clean = (label == null || label.isBlank()) ? "" : "-" + slug(label);
         Path zip = d.resolve("backups").resolve(stamp + clean + ".zip");
-        try (ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(zip)))) {
-            Files.walkFileTree(d, new SimpleFileVisitor<>() {
-                @Override public FileVisitResult preVisitDirectory(Path dd, BasicFileAttributes a) {
-                    String rel = d.relativize(dd).toString();
-                    return rel.equals("backups") || rel.equals("tilecache") || rel.equals("logs") ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
-                }
-                @Override public FileVisitResult visitFile(Path f, BasicFileAttributes a) throws IOException {
-                    if (f.getFileName().toString().endsWith(".lock.db")) return FileVisitResult.CONTINUE;
-                    z.putNextEntry(new ZipEntry(d.relativize(f).toString().replace('\\', '/')));
-                    Files.copy(f, z);
-                    z.closeEntry();
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        }
-        return zip;
+        Path part=Files.createTempFile(d.resolve("backups"),"snapshot-",".part");
+        try {
+            try (ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(part)))) {
+                Files.walkFileTree(d, new SimpleFileVisitor<>() {
+                    @Override public FileVisitResult preVisitDirectory(Path dd, BasicFileAttributes a) {
+                        String rel = d.relativize(dd).toString();
+                        return rel.equals("backups") || rel.equals("tilecache") || rel.equals("logs") ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                    }
+                    @Override public FileVisitResult visitFile(Path f, BasicFileAttributes a) throws IOException {
+                        if (f.getFileName().toString().endsWith(".lock.db")) return FileVisitResult.CONTINUE;
+                        z.putNextEntry(new ZipEntry(d.relativize(f).toString().replace('\\', '/')));
+                        Files.copy(f, z);
+                        z.closeEntry();
+                        return FileVisitResult.CONTINUE;
+                    }
+                });
+            }
+            if(Files.exists(zip))zip=d.resolve("backups").resolve(stamp+clean+"-"+UUID.randomUUID()+".zip");
+            return Files.move(part,zip);
+        } finally { Files.deleteIfExists(part); }
     }
 
     List<Path> backups(String id) throws IOException {

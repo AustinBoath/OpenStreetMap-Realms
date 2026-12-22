@@ -28,8 +28,8 @@ final class ReleaseNotes {
         card.setBackground(cream);
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
-            +"<h1>Your bridge updates itself!</h1>"
-            +"Open your Minecraft planet and Realms checks the companion for you.</body></html>");
+            +"<h1>Bring your map back!</h1>"
+            +"A new recovery tool can rescue a Minecraft map that stopped opening after a large scan.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);
@@ -37,13 +37,12 @@ final class ReleaseNotes {
         card.add(heading,BorderLayout.NORTH);
         JLabel changes=new JLabel("""
             <html><body style='width:360px'>
-            <b>One less download</b><br>
-            When a linked world needs a new bridge, Realms backs up the old mod and installs the bundled version in your Minecraft instance.
-            <br><br><b>Jump back into your world</b><br>
-            Relaunch Minecraft with Fabric, enter the Overworld and choose Check again. Realms waits for the new bridge to connect before opening your map.
-            <br><br><b>Mapping a saved world?</b><br>
-            Offline scans still work without a mod. Use Manage → Scan saved Minecraft world to get started.
-            <br><br><i>Your game version, other mods and world saves stay untouched.</i>
+            <b>Get a playable copy</b><br>
+            Select your stopped planet and choose Manage → Recover Minecraft map. Realms checks the latest data first and tries earlier versions if needed.
+            <br><br><b>Keep the original</b><br>
+            Review the recovered planet alongside the original. Earlier versions can be missing recent edits.
+            <br><br><b>Scan with a safety net</b><br>
+            New saved-world scans make a backup before importing. Realms reopens the database before announcing that the scan has finished.
             </body></html>
             """);
         changes.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,14));

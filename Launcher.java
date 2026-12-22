@@ -86,6 +86,12 @@ final class Launcher extends JFrame {
             var plan=MinecraftScan.choose(this);
             if(plan!=null && ensureStopped(selected,"scan the world"))MinecraftScan.show(this,pm,selected.id,plan,this::refresh);
         });
+        item(pop, "Recover Minecraft map…", () -> {
+            PlanetMeta m=sel();
+            if(m==null)return;
+            if(!m.minecraft()){JOptionPane.showMessageDialog(this,"Choose a Minecraft planet first.");return;}
+            if(ensureStopped(m,"recover a copy"))MinecraftRecovery.show(this,pm,m,this::refresh);
+        });
         item(pop, "Minecraft setup…", () -> {
             PlanetMeta selected=sel();
             if(selected==null)return;
@@ -221,6 +227,9 @@ final class Launcher extends JFrame {
                         int action=JOptionPane.showOptionDialog(Launcher.this,pause.getMessage(),"Minecraft map paused",
                             JOptionPane.DEFAULT_OPTION,JOptionPane.INFORMATION_MESSAGE,null,options,options[0]);
                         if(pause.retry && action==0){busy(text,work,then);return;}
+                    }else if(MinecraftRecovery.damaged(c)&&sel()!=null&&sel().minecraft()){
+                        status.setText("Map database unavailable");
+                        MinecraftRecovery.failure(Launcher.this,c);
                     }else{status.setText("Failed.");error("That didn't work.", c);}
                 }
                 else { status.setText("Done."); if (then != null) then.run(); }

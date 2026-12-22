@@ -42,8 +42,12 @@ final class GeoDb implements AutoCloseable {
     private final AtomicLong[] next = {new AtomicLong(), new AtomicLong(), new AtomicLong()};
     private boolean closed;
 
+    static String url(Path dbDir) {
+        return "jdbc:h2:file:" + dbDir.toAbsolutePath().toString().replace('\\', '/') + "/geo;DB_CLOSE_ON_EXIT=FALSE;MAX_COMPACT_TIME=0;AUTO_COMPACT_FILL_RATE=0";
+    }
+
     GeoDb(Path dbDir) throws SQLException {
-        String url = "jdbc:h2:file:" + dbDir.toAbsolutePath().toString().replace('\\', '/') + "/geo;DB_CLOSE_ON_EXIT=FALSE";
+        String url = url(dbDir);
         pool = JdbcConnectionPool.create(url, "sa", "");
         pool.setMaxConnections(32);
         try (Connection c = conn(); Statement s = c.createStatement()) {
@@ -53,6 +57,9 @@ final class GeoDb implements AutoCloseable {
             for (int i = 0; i < 3; i++)
                 try (ResultSet rs = s.executeQuery("SELECT COALESCE(MAX(id),0) FROM " + tbl[i])) { rs.next(); next[i].set(rs.getLong(1)); }
             try (ResultSet rs = s.executeQuery("SELECT id,name FROM users")) { while (rs.next()) userNames.put(rs.getLong(1), rs.getString(2)); }
+        } catch(SQLException | RuntimeException failure) {
+            pool.dispose();
+            throw failure;
         }
     }
 
@@ -981,8 +988,12 @@ final class GeoDb implements AutoCloseable {
         synchronized (writeLock) {
             if (closed) return;
             closed = true;
-            try (Connection c = pool.getConnection(); Statement s = c.createStatement()) { s.execute("SHUTDOWN COMPACT"); } catch (Exception ignored) {}
-            pool.dispose();
+            // Flush the journal without rewriting the entire store on every close.
+            try (Connection c = pool.getConnection(); Statement s = c.createStatement()) {
+                s.execute("CHECKPOINT SYNC");
+            } catch (SQLException e) {
+                throw new IllegalStateException("Could not finish saving the map database.",e);
+            } finally { pool.dispose(); }
         }
     }
 }

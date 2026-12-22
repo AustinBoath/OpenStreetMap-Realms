@@ -69,7 +69,9 @@ final class MinecraftScan {
         String firstError="";
         double nearest=Double.POSITIVE_INFINITY;
         int focusX=area.x,focusZ=area.z;
-        try(var db=new GeoDb(planet.resolve("db"))){
+        Path database=planet.resolve("db");
+        long expected;
+        try(var db=new GeoDb(database)){
             String previous=db.getMeta("mc.source","");
             if(!previous.isEmpty()&&!previous.equals(region.toString()))
                 throw new IOException("This realm was scanned from "+previous+". Use a separate planet for a different save.");
@@ -119,7 +121,10 @@ final class MinecraftScan {
                 meta.zoom=area.width==0?16:Math.clamp((int)Math.floor(Math.log(WIDTH*2/Math.max(area.width,area.height))/Math.log(2)),14,19);
                 meta.save(planet);
             }
+            expected=db.dataVersion.get();
         }
+        progress.accept("Reopening the map and checking saved data…");
+        MinecraftRecovery.verify(database,expected,true);
         return new Report(scanned,added,errors,stop.getAsBoolean(),firstError);
     }
 
@@ -194,12 +199,15 @@ final class MinecraftScan {
         dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         new SwingWorker<Report,Void>(){
             protected Report doInBackground()throws Exception{
-                return MinecraftScan.run(pm.dir(id),pm.prepareToOpen(id),plan,stop::get,msg->SwingUtilities.invokeLater(()->text.setText(msg)));
+                SwingUtilities.invokeLater(()->text.setText("Backing up your map before scanning…"));
+                var meta=pm.prepareToOpen(id);
+                pm.backup(id,"before-minecraft-scan");
+                return MinecraftScan.run(pm.dir(id),meta,plan,stop::get,msg->SwingUtilities.invokeLater(()->text.setText(msg)));
             }
             protected void done(){
                 dialog.dispose();refresh.run();
                 try{JOptionPane.showMessageDialog(owner,get()+"\nOpen the planet to view the map.");}
-                catch(Exception e){JOptionPane.showMessageDialog(owner,"Scan interrupted. "+e.getCause());}
+                catch(Exception e){MinecraftRecovery.failure(owner,e.getCause());}
             }
         }.execute();
         dialog.setVisible(true);

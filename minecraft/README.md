@@ -33,3 +33,11 @@ First observations protect edits. A rescan or a new bridge visit can fill missin
 ## Development
 
 Run python minecraft/build.py with a Java 21 runtime to reproduce the mod. Dependencies are fetched and hash checked in minecraft/.cache. Mojang and JourneyMap binaries are not redistributed. Run realms.MinecraftTest with H2 and lz4-java 1.10.1 on the desktop classpath. The automated tests use generated fixtures, not a live Minecraft game.
+
+## Recover a map after a scan
+
+If Realms reports “File corrupted while reading record” for geo.mv.db, leave the original planet stopped. Select it and choose **Manage → Recover Minecraft map**. Allow free space for two database copies and the survey images. Recovery works on a copy. It tries the latest database first, including rebuilding reachable data when the H2 2.2.220 page counts disagree. It can also try up to five saved database versions. If successful, open **Recovered [planet name]** and check the roads, water and your recent edits. The original folder remains in place.
+
+Older versions may lack recent edits. If no usable copy is available, keep the original folder. Try a known good backup on a duplicate or create a new offline planet from the Minecraft save. Rescanning does not reproduce hand-drawn iD edits.
+
+The desktop now saves a snapshot before a saved-world scan and reopens the database to read the map tables afterwards. Backups and reduced compaction require additional disk space.

@@ -4,7 +4,7 @@ Bundled iD editor 2.42.3 (ISC licence) - https://github.com/openstreetmap/iD  - 
     imagery list replaced with the planet's own tiles, external services removed, save-flow wording changed.
 iD tagging schema 7.3.0 (ISC licence) - https://github.com/openstreetmap/id-tagging-schema
 Leaflet 1.9.4 (BSD-2-Clause) - https://leafletjs.com
-H2 Database Engine 2.2.220 (MPL 2.0 / EPL 1.0) - https://h2database.com
+H2 Database Engine 2.4.240 (MPL 2.0 / EPL 1.0) - https://h2database.com
 Eclipse Temurin 21 JRE (GPL-2.0 with Classpath Exception) - https://adoptium.net  (in the "runtime" folder)
 
 Natural Earth 1:50m vector data (public domain) - https://www.naturalearthdata.com - used by the Earth planet type (folder "data/earth").
