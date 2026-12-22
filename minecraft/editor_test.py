@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     page.fill("[name=password]","1234")
     page.get_by_text("Sign in",exact=True).click()
     page.locator("dialog[open]").get_by_text("Explore map").click()
-    for label,src in [("Carto","realms-planet"),("Satellite","journeymap"),("Hybrid","journeymap")]:
+    for label,src in [("Carto","realms-planet"),("Satellite","journeymap"),("Hybrid","minecraft-hybrid")]:
         page.get_by_text(label,exact=True).first.click()
         assert "background="+src in page.locator("#edit").get_attribute("href")
     page.goto(base+"/edit/#map=19/-0.00002/0.00004",wait_until="domcontentloaded")
@@ -24,8 +24,12 @@ with sync_playwright() as pw:
         button = page.locator("[data-pane="+pane+"]")
         button.click()
         page.locator(".map-pane.shown."+pane+"-pane").wait_for()
+        if pane=="background":
+            for label,layer in [("Carto","realms-planet"),("Hybrid","minecraft-hybrid"),("Satellite","journeymap")]:
+                page.locator(".layer-background-list label").filter(has_text=label).first.click()
+                page.wait_for_function("id=>context.background().baseLayerSource().id===id",arg=layer,timeout=5000)
         button.click()
-    for layer in ["realms-planet","journeymap"]:
+    for layer in ["realms-planet","minecraft-hybrid","journeymap"]:
         page.locator("[data-source="+layer+"]").click()
         assert page.evaluate("context.background().baseLayerSource().id")==layer
     page.keyboard.press("2")

@@ -63,7 +63,9 @@ public final class RealmsBridge implements ClientModInitializer {
                 var pos=new BlockPos(x,y,z);
                 var block=level.getBlockState(pos);
                 if(block.is(Blocks.DIRT_PATH)) { cells[i]=4; continue; }
-                if(block.is(Blocks.DEEPSLATE)||block.is(Blocks.COBBLED_DEEPSLATE)) { cells[i]=5; continue; }
+                if(block.is(Blocks.DEEPSLATE)||block.is(Blocks.COBBLED_DEEPSLATE)
+                    ||block.is(Blocks.COBBLED_DEEPSLATE_SLAB)||block.is(Blocks.POLISHED_DEEPSLATE_SLAB)
+                    ||block.is(Blocks.DEEPSLATE_TILE_SLAB)||block.is(Blocks.DEEPSLATE_BRICK_SLAB)) { cells[i]=5; continue; }
                 if(block.is(Blocks.CONCRETE.white())||block.is(Blocks.WOOL.white())||block.is(Blocks.DIORITE)
                     ||block.is(Blocks.POLISHED_DIORITE)||block.is(Blocks.QUARTZ_BLOCK)) { cells[i]=6; continue; }
                 if(!block.getFluidState().is(FluidTags.WATER)) continue;
@@ -88,7 +90,19 @@ public final class RealmsBridge implements ClientModInitializer {
 
     private static void save(Path file, byte[] cells) {
         try {
-            if(Files.exists(file)) return;
+            if(Files.exists(file)) {
+                // Keep the original survey. Supply missing road cells separately to older planets.
+                Path patch=file.resolveSibling("ramps").resolve(file.getFileName());
+                if(Files.exists(patch)||Files.size(file)!=256)return;
+                boolean road=false;
+                for(byte c:cells)if(c==5){road=true;break;}
+                if(!road)return;
+                byte[] old=Files.readAllBytes(file);
+                boolean changed=false;
+                for(int i=0;i<256;i++)if(old[i]==0 && cells[i]==5){old[i]=5;changed=true;}
+                if(!changed)return;
+                file=patch;cells=old;
+            }
             Files.createDirectories(file.getParent());
             Path tmp=Files.createTempFile(file.getParent(),"chunk",".part");
             try { Files.write(tmp,cells); Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE); }

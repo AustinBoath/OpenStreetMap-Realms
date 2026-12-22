@@ -35,6 +35,8 @@ final class MinecraftWorld implements AutoCloseable {
     }
 
     final Path day, samples;
+    Path survey;
+    MinecraftScan.Bounds area=MinecraftScan.Bounds.ALL;
     final GeoDb db;
     final long owner;
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(
@@ -58,8 +60,7 @@ final class MinecraftWorld implements AutoCloseable {
     private final Map<Path,Entry> cache=new LinkedHashMap<>(32,.75f,true){
         protected boolean removeEldestEntry(Map.Entry<Path,Entry> e){return size()>32;}
     };
-    private BufferedImage region(int x,int z) throws IOException {
-        Path file=day.resolve(x+","+z+".png");
+    private BufferedImage region(Path file) throws IOException {
         if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)) return null;
         long stamp=Files.getLastModifiedTime(file).toMillis();
         Entry old;
@@ -84,53 +85,60 @@ final class MinecraftWorld implements AutoCloseable {
         try {
             for(int i=(int)Math.floor(left/512);i*512<left+span;i++)
                 for(int j=(int)Math.floor(top/512);j*512<top+span;j++){
-                    var image=region(i,j);
-                    if(image==null)continue;
+                    String name=i+","+j+".png";
                     double scale=256/span;
-                    g.drawImage(image,new AffineTransform(scale,0,0,scale,(i*512-left)*scale,(j*512-top)*scale),null);
+                    var transform=new AffineTransform(scale,0,0,scale,(i*512-left)*scale,(j*512-top)*scale);
+                    if(survey!=null){
+                        var saved=region(survey.resolve(name));
+                        if(saved!=null)g.drawImage(saved,transform,null);
+                    }
+                    if(!day.equals(survey)){
+                        var image=region(day.resolve(name));
+                        if(image!=null)g.drawImage(image,transform,null);
+                    }
                 }
         } finally {g.dispose();}
         var bytes=new ByteArrayOutputStream();
         ImageIO.write(out,"png",bytes);
-        return bytes.toByteArray();
+        return area.ocean(bytes.toByteArray(),zoom,x,y);
     }
 
     record Chunk(String name,int x,int z,byte[] cells){}
+    private final Set<String> repaired=new HashSet<>();
     synchronized void sync() throws Exception {
+        if(day.equals(survey)){
+            status="Saved Overworld • 1 block = 1 m";return;
+        }
         if(!Files.isDirectory(day)){status="JourneyMap day folder offline";return;}
         if(!Files.isDirectory(samples)){status="Imagery only • visit chunks with the bridge";return;}
         if(done.isEmpty())try(var c=db.conn();var s=c.createStatement();var rows=s.executeQuery("SELECT filename FROM mc_chunks")){
             while(rows.next())done.add(rows.getString(1));
         }
+        collect(samples,false);
+        Path ramps=samples.resolve("ramps");
+        if(Files.isDirectory(ramps))collect(ramps,true);
+        status=done.size()+" chunks surveyed • 1 block = 1 m";
+    }
+    private void collect(Path folder,boolean patch)throws Exception{
+        var processed=patch?repaired:done;
         List<Chunk> batch=new ArrayList<>();
-        try(var files=Files.newDirectoryStream(samples,"*.bin")){
+        try(var files=Files.newDirectoryStream(folder,"*.bin")){
             for(Path file:files){
                 if(worker.isShutdown())return;
                 String name=file.getFileName().toString();
                 var m=CHUNK.matcher(name);
-                if(done.contains(name)||!m.matches()||!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)!=256)continue;
+                if(processed.contains(name)||(patch&&!done.contains(name))||!m.matches()||!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)!=256)continue;
                 int x=Integer.parseInt(m.group(1)), z=Integer.parseInt(m.group(2));
-                if(Math.max(Math.abs(x),Math.abs(z))>=1252344)continue;
+                if(Math.max(Math.abs(x),Math.abs(z))>=1252344 || !area.intersects(x*16,z*16,16))continue;
                 byte[] cells=Files.readAllBytes(file);
                 if(cells.length!=256)continue;
                 batch.add(new Chunk(name,x,z,cells));
                 if(batch.size()==512)break;
             }
         }
-        if(!batch.isEmpty()){
-            db.bulkLoad(owner,"Minecraft • JourneyMap surface survey",b->{
-                try(var insert=b.transaction().prepareStatement("INSERT INTO mc_chunks VALUES(?,?)");
-                    var find=b.transaction().prepareStatement("SELECT cells FROM mc_chunks WHERE filename=?")){
-                    for(Chunk chunk:batch){
-                        if(worker.isShutdown())throw new InterruptedException();
-                        insert.setString(1,chunk.name);insert.setBytes(2,chunk.cells);insert.executeUpdate();
-                        MinecraftWater.draw(b,chunk,find);
-                    }
-                    MinecraftRoads.scan(b,batch,find);
-                }
-            });
-            for(Chunk c:batch)done.add(c.name);
+        if(!batch.isEmpty()&&!worker.isShutdown()){
+            MinecraftScan.importSaved(db,owner,batch);
+            for(Chunk c:batch)processed.add(c.name);
         }
-        status=done.size()+" chunks surveyed • 1 block = 1 m";
     }
 }

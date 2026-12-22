@@ -28,8 +28,8 @@ final class ReleaseNotes {
         card.setBackground(cream);
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
-            +"<h1>Meet MinecraftStreetMap!</h1>"
-            +"Your Minecraft map has a new logo and new editing controls in iD.</body></html>");
+            +"<h1>Map your whole Overworld!</h1>"
+            +"Skip the flyover. Turn a saved Java world into a map in one scan.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);
@@ -37,13 +37,13 @@ final class ReleaseNotes {
         card.add(heading,BorderLayout.NORTH);
         JLabel changes=new JLabel("""
             <html><body style='width:360px'>
-            <b>Make the map your own</b><br>
-            Minecraft realms now have their own logo. Your custom logo stays in place. Choose Manage → Website settings to restore MinecraftStreetMap.
-            <br><br><b>Connect your roads</b><br>
-            Select an endpoint and choose Continue line. Shift-select two roads sharing an endpoint and choose Join lines.
-            <br><br><b>Trace without losing your place</b><br>
-            Switch between Carto and JourneyMap from the new toolbar. Open Backgrounds or Layers without covering the editor controls.
-            <br><br><i>Each chunk imports once so your edits stay put.</i>
+            <b>Where does your world end?</b><br>
+            Choose Manage → Scan saved Minecraft world. Map every saved chunk or set a rectangle and let the ocean take over beyond its edges.
+            <br><br><b>Follow the road uphill</b><br>
+            Deepslate slabs now count on ramps. Update the companion in Minecraft setup, then scan an existing save to fill missing road sections.
+            <br><br><b>Pick your view in iD</b><br>
+            Switch between Carto, Satellite and Hybrid in Backgrounds. Satellite fills gaps in JourneyMap coverage with colours from the saved terrain.
+            <br><br><i>Your Minecraft save stays untouched.</i>
             </body></html>
             """);
         changes.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,14));

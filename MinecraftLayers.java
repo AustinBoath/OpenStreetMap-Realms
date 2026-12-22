@@ -2,8 +2,10 @@ package realms;
 
 final class MinecraftLayers {
     static final String IMAGERY="""
-        [{"id":"journeymap","name":"Trace JourneyMap","type":"tms","template":"/minecraft/{zoom}/{x}/{y}.png",
+        [{"id":"journeymap","name":"Satellite","type":"tms","template":"/minecraft/{zoom}/{x}/{y}.png",
           "zoomExtent":[14,22],"default":true,"best":true,"category":"photo","description":"Minecraft Overworld • 1 block = 1 m"},
+         {"id":"minecraft-hybrid","name":"Hybrid","type":"tms","template":"/minecraft/hybrid/{zoom}/{x}/{y}.png",
+          "zoomExtent":[14,19],"category":"photo","description":"Satellite with Carto features"},
          {"id":"realms-planet","name":"Carto","type":"tms","template":"/tiles/{zoom}/{x}/{y}.png",
           "zoomExtent":[0,19],"category":"map"}]
         """;
@@ -20,7 +22,7 @@ final class MinecraftLayers {
         #id-container .main-map,#id-container .layer-background{background-color:#d8e2da}
         </style>
         <div id="mc-tools" role="toolbar" aria-label="Minecraft editing">
-          <button data-source="realms-planet">Carto</button><button data-source="journeymap">JourneyMap</button>
+          <button data-source="realms-planet">Carto</button><button data-source="journeymap">Satellite</button><button data-source="minecraft-hybrid">Hybrid</button>
           <button data-pane="background">Backgrounds</button><button data-pane="map-data">Layers</button>
           <button data-operation="Continue" title="Select a line endpoint first">Continue line</button>
           <button data-operation="Merge" title="Shift-select two lines with a shared endpoint">Join lines</button>
@@ -88,8 +90,8 @@ final class MinecraftLayers {
         map.setMinZoom(14);
         const satellite=L.tileLayer('/minecraft/{z}/{x}/{y}.png',
           {minZoom:14,maxZoom:19,noWrap:true,attribution:'JourneyMap'});
-        const ink=L.tileLayer('/tiles/{z}/{x}/{y}.png',{opacity:0.54,maxZoom:19,zIndex:3});
-        const hybrid=L.layerGroup([satellite,ink]);
+        const hybrid=L.tileLayer('/minecraft/hybrid/{z}/{x}/{y}.png',
+          {minZoom:14,maxZoom:19,noWrap:true,attribution:'JourneyMap + Realms'});
         var layersControl=L.control.layers({Carto:planetTiles,Satellite:satellite,Hybrid:hybrid},
           {},{position:'topright',collapsed:false}).addTo(map);
         const info=L.control({position:'bottomleft'});
@@ -103,7 +105,7 @@ final class MinecraftLayers {
           '<h2 style="margin:8px 0">Your first map</h2>'+
           '<div role="status" style="background:#e8eee4;padding:10px;border-radius:6px">Checking for Minecraft…</div>'+
           '<p><b>1. Connect your game.</b> In the Realms launcher, choose Manage → Minecraft setup. Install the companion, then restart Minecraft Java 26.2 with Fabric, Fabric API and JourneyMap.</p>'+
-          '<p><b>2. Visit this Overworld.</b> A live signal confirms the companion is reporting here. Walk around to survey new chunks. Saved maps still work offline.</p>'+
+          '<p><b>2. Map a save offline.</b> Choose Manage → Scan saved Minecraft world. Read all existing chunks or draw an ocean around a rectangle. The save stays untouched.</p>'+
           '<p><b>3. Try Hybrid.</b> Compare roads and rivers with your day map. Choose Edit to trace a town boundary in iD.</p>'+
           '<button type="button">Check again</button> <button type="button" style="background:#173f36;color:white;border:0;border-radius:5px;padding:8px 14px">Explore map</button>';
         document.body.appendChild(guide);
@@ -133,6 +135,6 @@ final class MinecraftLayers {
           }catch(e){card.querySelector('small').textContent='JourneyMap offline';}
           guide.querySelector("[role=status]").textContent=card.querySelector("small").textContent;
         }
-        survey();setInterval(survey,4000);setInterval(()=>{if(map.hasLayer(satellite))satellite.redraw();},15000);
+        survey();setInterval(survey,4000);setInterval(()=>{for(const layer of [satellite,hybrid])if(map.hasLayer(layer))layer.redraw();},15000);
         """;
 }

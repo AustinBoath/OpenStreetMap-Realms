@@ -176,6 +176,7 @@ final class PlanetManager {
         Path d = dir(id);
         backup(id, "before-restore");
         deleteTree(d.resolve("db"));
+        deleteTree(d.resolve("survey"));
         deleteTree(d.resolve("tilecache"));
         Files.createDirectories(d.resolve("tilecache"));
         try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(Files.newInputStream(zip)))) {
@@ -197,6 +198,7 @@ final class PlanetManager {
         Path d = dir(id);
         backup(id, "before-reset");
         try (GeoDb db = new GeoDb(d.resolve("db"))) { db.eraseMapData(); }
+        deleteTree(d.resolve("survey"));
         deleteTree(d.resolve("tilecache"));
         Files.createDirectories(d.resolve("tilecache"));
     }

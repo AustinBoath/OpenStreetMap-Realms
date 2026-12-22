@@ -120,7 +120,28 @@ final class MinecraftRoads {
             int la=coords[2*i]=(int)Math.round(lat(p.z*.5)*1e7);
             int lo=coords[2*i+1]=(int)Math.round(lon(p.x*.5)*1e7);
             Long id=nodes.get(p);
-            if(id==null){id=b.node(la,lo,Map.of());nodes.put(p,id);}
+            if(id==null){
+                // Join an earlier survey at its exact, unedited endpoint across region or batch boundaries.
+                if(i==0 || i==ids.length-1){
+                    try(var q=b.transaction().prepareStatement("""
+                        SELECT n.id,w.tags FROM nodes n JOIN way_nodes wn ON wn.node_id=n.id
+                        JOIN ways w ON w.id=wn.way_id WHERE n.lat=? AND n.lon=? AND n.visible
+                        AND w.visible AND n.version=1 AND w.version=1
+                        """)){
+                        q.setInt(1,la);q.setInt(2,lo);
+                        try(var r=q.executeQuery()){
+                            while(r.next()){
+                                var tags=GeoDb.decTags(r.getString(2));
+                                if("Minecraft".equals(tags.get("source")) && tags.containsKey("highway")){
+                                    id=r.getLong(1);break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if(id==null)id=b.node(la,lo,Map.of());
+                nodes.put(p,id);
+            }
             ids[i]=id;
         }
         b.way(ids,coords,Map.of("highway","unclassified","surface",material==4?"gravel":"paved","source","Minecraft"));

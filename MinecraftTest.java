@@ -11,6 +11,7 @@ public class MinecraftTest {
     public static void main(String[] args)throws Exception{
         Path root=Files.createTempDirectory("minecraft-test");
         try {
+            MinecraftScanTest.test(root.resolve("scan"));
             var pm=new PlanetManager(root);
             var meta=pm.create("Overworld","MINECRAFT","admin","1234");
             Path day=Files.createDirectories(root.resolve("world/day"));
@@ -89,6 +90,10 @@ public class MinecraftTest {
                 check(road.nodes.length==2);
                 check(db.get('n',road.nodes[0]).lat==Math.round(lat(3.5)*1e7));
                 check(db.get('n',road.nodes[1]).lon==Math.round(lon(37)*1e7));
+                west[12*16+10]=5;
+                Files.write(Files.createDirectories(samples.resolve("ramps")).resolve("1,0.bin"),west);
+                world.sync();
+                check(db.map(-.001,-.001,.001,.001).stream().filter(e->"paved".equals(e.tags.get("surface"))).count()==2);
                 version=db.dataVersion.get();
                 try(var again=new MinecraftWorld(day,db,1)){
                     again.sync();check(db.dataVersion.get()==version);

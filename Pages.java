@@ -72,11 +72,11 @@ final class Pages {
             + "const title=document.createElement('span');title.textContent=mod.name;layersControl.addOverlay(layer,title.innerHTML);}});"
             + "function sync(){var c=map.getCenter(),zz=map.getZoom();history.replaceState(null,'','#map='+zz+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5));"
             + "document.getElementById('edit').href='/edit/#map='+Math.max(zz,16)+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5)"
-            + (m.minecraft()?"+'&background='+(map.hasLayer(satellite)?'journeymap':'realms-planet')":"")
+            + (m.minecraft()?"+'&background='+(map.hasLayer(hybrid)?'minecraft-hybrid':map.hasLayer(satellite)?'journeymap':'realms-planet')":"")
             + ";}"
             + "L.control.scale({maxWidth:160,metric:true,imperial:false}).addTo(map);"
             + "map.on('moveend',sync);sync();var tv=null;"
-            + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){planetTiles.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);if(typeof ink!=='undefined')ink.setUrl(planetTiles._url);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
+            + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){planetTiles.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);if(typeof hybrid!=='undefined'&&map.hasLayer(hybrid))hybrid.redraw();}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
             + (m.concept() ? conceptViewerLoad() : "")
             ;
         if(m.minecraft())script=script.replace("toFixed(5)","toFixed(7)")

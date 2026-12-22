@@ -79,13 +79,24 @@ final class Launcher extends JFrame {
         tb.addSeparator();
         JButton more = button("Manage \u25BE",pine,cream);
         JPopupMenu pop = new JPopupMenu();
+        item(pop, "Scan saved Minecraft world…", () -> {
+            PlanetMeta selected=sel();
+            if(selected==null)return;
+            if(!selected.minecraft()){JOptionPane.showMessageDialog(this,"Choose a Minecraft planet first.");return;}
+            var plan=MinecraftScan.choose(this);
+            if(plan!=null && ensureStopped(selected,"scan the world"))MinecraftScan.show(this,pm,selected.id,plan,this::refresh);
+        });
         item(pop, "Minecraft setup…", () -> {
             PlanetMeta selected=sel();
             if(selected==null)return;
             if(!selected.minecraft()){JOptionPane.showMessageDialog(this,"Choose a Minecraft planet first.");return;}
             try{
                 Path file=pm.dir(selected.id).resolve("journeymap.path");
-                if(MinecraftSetup.choose(this,Path.of(Files.readString(file)))!=null)playPlanet();
+                if(!Files.exists(file)){
+                    if(!ensureStopped(selected,"link JourneyMap"))return;
+                    var day=MinecraftSetup.choose(this,null);
+                    if(day!=null){MinecraftWorld.link(pm.dir(selected.id),selected,day);playPlanet();}
+                }else if(MinecraftSetup.choose(this,Path.of(Files.readString(file)))!=null)playPlanet();
             }catch(Exception ex){error("Could not read the linked JourneyMap folder",ex);}
         });
         item(pop, "Planet settings...", this::settings);
@@ -345,7 +356,7 @@ final class Launcher extends JFrame {
     void newPlanet(boolean minecraft) {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
         JPasswordField p1 = new JPasswordField("1234",24), p2 = new JPasswordField("1234",24);
-        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap", "Concept Mode - Earth with editable OpenStreetMap imports","Minecraft - JourneyMap (Fabric 26.2)"});
+        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap", "Concept Mode - Earth with editable OpenStreetMap imports","Minecraft - JourneyMap (Fabric 26.2)","Minecraft - scan a saved world (offline)"});
         if(minecraft)type.setSelectedIndex(6);
         var presets=Mods.list().stream().filter(m->m.enabled()&&!m.country().isEmpty()).toList();
         for(var mod:presets)type.addItem("Mod · "+mod.name());
@@ -369,12 +380,22 @@ final class Launcher extends JFrame {
                     if(chosen==null)return;
                 }
                 if(type.getSelectedIndex()==5)chosen="concept";
-                if(type.getSelectedIndex()==6)chosen="MINECRAFT";
-                if(type.getSelectedIndex()>=7)chosen=presets.get(type.getSelectedIndex()-7).country();
+                boolean scan=type.getSelectedIndex()==7;
+                if(type.getSelectedIndex()==6 || scan)chosen="MINECRAFT";
+                if(type.getSelectedIndex()>=8)chosen=presets.get(type.getSelectedIndex()-8).country();
                 final String t=chosen;
                 String n = name.getText(), u = user.getText(), pw = new String(p1.getPassword());
                 Accounts.validateNewAccount(u, pw);
                 if (n.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
+                if(scan){
+                    var plan=MinecraftScan.choose(this);
+                    if(plan==null)return;
+                    var id=new java.util.concurrent.atomic.AtomicReference<String>();
+                    busy("Creating Minecraft planet…",()->{
+                        try{id.set(pm.create(n,t,u,pw).id);}catch(Exception ex){throw new RuntimeException(ex);}
+                    },()->MinecraftScan.show(this,pm,id.get(),plan,this::refresh));
+                    return;
+                }
                 Path day=t.equals("MINECRAFT")?MinecraftSetup.choose(this,null):null;
                 if(t.equals("MINECRAFT") && day==null)return;
                 busy("Creating \"" + n + "\"...", () -> {

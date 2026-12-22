@@ -65,7 +65,11 @@ jobs:
           done
           echo "978ab863018d3f965e38880571c36293ea8b10a8086194159c4d5d20b50f0a57  $D/lib/h2.jar" | sha256sum -c -
           go test ./...
-          javac --release 21 -d out-main -cp "$D/lib/h2.jar" ./*.java
+          curl -fsSL --retry 3 https://libraries.minecraft.net/at/yawk/lz4/lz4-java/1.10.1/lz4-java-1.10.1.jar -o /tmp/lz4.jar
+          echo 'a58a84c4271e50df4c96ed916ccb7e48a869f8ed9cdcda1ad5d3d4c33b0214a3  /tmp/lz4.jar' | sha256sum -c -
+          unzip -qo /tmp/lz4.jar 'net/jpountz/*.class' -d out-main
+          cp /usr/share/common-licenses/Apache-2.0 out-main/lz4-java-LICENSE.txt
+          javac --release 21 -d out-main -cp out-main:"$D/lib/h2.jar" ./*.java
           cp minecraft/Realms-Bridge-26.2.jar out-main/
           unzip -t out-main/Realms-Bridge-26.2.jar
           java -Djava.awt.headless=true -cp "out-main:$D/lib/h2.jar" realms.MinecraftTest
@@ -150,4 +154,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-Setup.exe dist/OpenStreetMap-Realms-dev-windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap Realms dev ${GITHUB_RUN_NUMBER}" --notes "Minecraft iD now has direct layer controls, line tools and desktop session sign-in for saving. Minecraft realms now use the MinecraftStreetMap pixel logo by default. Custom logos stay in place. Restore the default in Manage → Website settings. Native x64 OpenStreetMap Carto with bundled Mapnik, PostgreSQL, PostGIS and osm2pgsql. No Docker or WSL required. Install Setup once or update in Realms. Installer unsigned."
+        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-Setup.exe dist/OpenStreetMap-Realms-dev-windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap Realms dev ${GITHUB_RUN_NUMBER}" --notes "Map saved Minecraft worlds without flying every chunk! Choose a rectangle with ocean beyond it or scan every saved chunk. Carto, Satellite and Hybrid are available in iD. Update the bundled 26.2 companion to 1.2.0 for deepslate slab ramps. Native x64 OpenStreetMap Carto with bundled Mapnik, PostgreSQL, PostGIS and osm2pgsql. No Docker or WSL required. Install Setup once or update in Realms. Installer unsigned."

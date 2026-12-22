@@ -951,6 +951,7 @@ final class GeoDb implements AutoCloseable {
         synchronized (writeLock) {
             try (Connection c = conn(); Statement s = c.createStatement()) {
                 for (String t : new String[]{"mc_roads","mc_chunks", "concept_sources", "concept_imports", "rel_members", "way_nodes", "relations", "ways", "nodes", "node_hist", "way_hist", "rel_hist", "changesets"}) s.execute("DELETE FROM " + t);
+                s.execute("DELETE FROM meta WHERE k IN ('mc.area','mc.source')");
                 for (AtomicLong n : next) n.set(0);
                 long v = dataVersion.incrementAndGet();
                 s.execute("MERGE INTO meta(k,v) KEY(k) VALUES('dataVersion','" + v + "')");

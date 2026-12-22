@@ -75,10 +75,13 @@ final class PlanetRuntime implements AutoCloseable {
         pool = Executors.newCachedThreadPool(r -> { Thread t = new Thread(r, "planet-" + meta.id); t.setDaemon(true); return t; });
         http.setExecutor(pool);
         http.createContext("/", this::handle);
-        if(meta.minecraft() && Files.isRegularFile(dir.resolve("journeymap.path"))){
-            Path day=Path.of(Files.readString(dir.resolve("journeymap.path")));
+        if(meta.minecraft()){
+            Path link=dir.resolve("journeymap.path");
+            Path day=Files.isRegularFile(link)?Path.of(Files.readString(link)):dir.resolve("survey");
             long owner=acc.list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id();
             minecraft=new MinecraftWorld(day,db,owner);
+            minecraft.survey=dir.resolve("survey");
+            minecraft.area=MinecraftScan.Bounds.load(db);
             minecraft.start();
         }
         http.start();
@@ -350,8 +353,11 @@ final class PlanetRuntime implements AutoCloseable {
             requireRead(ex);
             ex.getResponseHeaders().set("Cache-Control","no-store");
             if(path.equals("/minecraft/status")){
-                text(ex,200,"text/plain",MinecraftSetup.signal(minecraft.day)+" • "+minecraft.status);
+                text(ex,200,"text/plain",(minecraft.day.equals(minecraft.survey)?"":MinecraftSetup.signal(minecraft.day)+" • ")+minecraft.status);
                 return;
+            }
+            if(path.startsWith("/minecraft/hybrid/")){
+                tile(ex,path.replace("/minecraft/hybrid/","/tiles/"));return;
             }
             var tile=java.util.regex.Pattern.compile("/minecraft/([0-9]{2})/([0-9]{1,7})/([0-9]{1,7})[.]png").matcher(path);
             if(!tile.matches())throw new ApiError(404,"Bad Minecraft tile");
@@ -450,13 +456,15 @@ final class PlanetRuntime implements AutoCloseable {
         int z, x, y;
         try { z = Integer.parseInt(p[0]); x = Integer.parseInt(p[1]); y = Integer.parseInt(p[2]); } catch (Exception e) { throw new ApiError(404, "Bad tile address"); }
         if (z < 0 || z > 19 || x < 0 || y < 0 || x >= (1 << z) || y >= (1 << z)) throw new ApiError(404, "Tile out of range");
+        boolean hybrid=ex.getRequestURI().getPath().startsWith("/minecraft/hybrid/");
+        boolean transform=minecraft!=null && (hybrid || minecraft.area.width()!=0);
         Path f = dir.resolve("tilecache").resolve(String.valueOf(z)).resolve(String.valueOf(x)).resolve(y + ".png");
         byte[] data = null;
         String etag = null;
         try {
             if (Files.isRegularFile(f)) {
                 etag = "\"" + Files.getLastModifiedTime(f).toMillis() + "-" + Files.size(f) + "\"";
-                if (etag.equals(ex.getRequestHeaders().getFirst("If-None-Match"))) { ex.getResponseHeaders().set("ETag", etag); send(ex, 304, "image/png", new byte[0]); return; }
+                if (!transform && etag.equals(ex.getRequestHeaders().getFirst("If-None-Match"))) { ex.getResponseHeaders().set("ETag", etag); send(ex, 304, "image/png", new byte[0]); return; }
                 data = Files.readAllBytes(f);
             }
         } catch (IOException e) { data = null; etag = null; }
@@ -465,12 +473,12 @@ final class PlanetRuntime implements AutoCloseable {
             var rendered=tiles.tile(z,x,y);
             data=rendered.data();
             ex.getResponseHeaders().set("X-Realms-Renderer",rendered.carto()?"mapnik":"local-preview");
-            if(!rendered.carto()){
+            if(!rendered.carto() && !transform){
                 send(ex,200,"image/png",data);
                 return;
             }
             etag = null;
-            if (db.dataVersion.get() == v) {      // only cache if nothing was saved while we were drawing
+            if (rendered.carto() && db.dataVersion.get() == v) {      // only cache if nothing was saved while we were drawing
                 try {
                     Files.createDirectories(f.getParent());
                     Path tmp = f.resolveSibling(y + ".tmp" + Thread.currentThread().getId());
@@ -479,6 +487,18 @@ final class PlanetRuntime implements AutoCloseable {
                     etag = "\"" + Files.getLastModifiedTime(f).toMillis() + "-" + Files.size(f) + "\"";
                 } catch (IOException ignored) {}
             }
+        }
+        if(transform){
+            if(hybrid){
+                var base=javax.imageio.ImageIO.read(new ByteArrayInputStream(minecraft.tile(z,x,y)));
+                var g=base.createGraphics();
+                g.setComposite(java.awt.AlphaComposite.SrcOver.derive(.54f));
+                g.drawImage(javax.imageio.ImageIO.read(new ByteArrayInputStream(data)),0,0,null);
+                g.dispose();
+                data=MinecraftScan.png(base);
+            }
+            data=minecraft.area.ocean(data,z,x,y);
+            etag=null;
         }
         if (etag != null) ex.getResponseHeaders().set("ETag", etag);
         send(ex, 200, "image/png", data);
