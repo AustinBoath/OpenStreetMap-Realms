@@ -1,5 +1,7 @@
 # OpenStreetMap Realms
 
+**[AI Agent guide](AGENT.md)** · Exchange .osm files with ChatGPT Work Mode or automate local additions with Python.
+
 **Your own OpenStreetMap server. On your desk. In one double-click.**
 
 OpenStreetMap Realms turns a Windows PC into a private map world. Create planets, draw with the bundled iD editor, import real OpenStreetMap data, and watch tiles refresh live — no Docker, no cloud account, no terminal ritual.

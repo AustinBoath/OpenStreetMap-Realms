@@ -19,7 +19,7 @@ dest.mkdir(parents=True,exist_ok=True)
 assets=src/'app/assets'
 views=src/'app/views/layouts'
 mods=tools/'node_modules'
-for f in ('explore.js','explore.css'):
+for f in ('explore.js','explore.css','agent.js'):
     shutil.copy(f,dest/f)
 for dep in ('ngraph.path','ngraph.graph','ngraph.events'):
     shutil.copy(mods/dep/'LICENSE',dest/(dep+'-LICENSE.txt'))
@@ -71,6 +71,7 @@ header+="""
       <a class="btn btn-outline-primary geolink editlink" id="edit" href="/edit/">Edit</a>
       <a class="btn btn-outline-primary geolink" id="history_tab" href="/history">History</a>
       <a class="btn btn-outline-primary geolink" id="export_tab" download="map.osm" href="#">Export</a>
+      <button class="btn btn-outline-primary" id="agent_tab" type="button">AI Agent</button>
     </div>
   </nav>
   <nav class="secondary"><a href="/connect">JOSM / API</a> · @@ACCOUNT@@</nav>
@@ -95,15 +96,16 @@ header h1 a.geolink{display:block;max-width:100%;overflow:hidden;text-overflow:e
 header h1 .realm-logo{display:block;max-width:100%;width:auto;height:34px;object-fit:contain}
 @media(max-width:850px){header nav.secondary{display:none}header h1{max-width:calc(100vw - 218px);font-size:16px;padding:0 6px}}
 @media(max-width:400px){header nav.primary{padding:9px 0}header nav.primary .btn{padding:6px}header h1{max-width:calc(100vw - 174px)}}
+@media(max-width:850px){#agent_tab{position:fixed;bottom:36px;right:12px;z-index:1100;background:white;color:#234;border-radius:6px}}
 </style><link rel="stylesheet" href="/static/ogf/explore.css"></head>"""
 site=site.replace('<%= render :partial => "layouts/head" %>',head).replace('<%= render :partial => "layouts/header" %>',header).replace('<%= render :partial => "layouts/content" %>',content)
 site+="""
 <aside id="render-status" role="status"><span id="carto">Loading map…</span> <button id="retry" hidden>Retry Carto</button></aside>
 <template id="credits">@@CREDITS@@</template>
 <script src="/static/leaflet/leaflet.js"></script><script src="/static/ogf/map.js"></script><script src="/static/ogf/zoom.js"></script>
-<script>@@SCRIPT@@</script><script src="/static/ogf/explore.js"></script></body></html>"""
+<script>@@SCRIPT@@</script><script src="/static/ogf/explore.js"></script><script src="/static/ogf/agent.js"></script></body></html>"""
 assert '<%' not in site and 'id="map"' in site and 'id="edit"' in site
 (dest/'index.html').write_text(site)
-for script in ('map.js','zoom.js'):
+for script in ('map.js','zoom.js','agent.js'):
     subprocess.run(['node','--check',str(dest/script)],check=True)
 print('OpenGeofiction browser map',REV)

@@ -52,6 +52,12 @@ with tempfile.TemporaryDirectory() as work, sync_playwright() as pw:
             assert page.locator('#retry').is_visible()==preview
             assert page.locator('#edit').get_attribute('href').startswith('/edit/#map=')
             assert page.request.get(base+'/history').ok
+            if preview:
+                page.click('#agent_tab')
+                page.evaluate("map.setView([-35, 3], 17, {animate:false})")
+                with page.expect_download() as download:
+                    page.click('text=Download context')
+                assert 'Realms agent brief' in download.value.path().read_text()
             assert not errors,errors
             print('Homepage passed:',page.locator('#carto').inner_text())
             page.close()
