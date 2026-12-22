@@ -15,16 +15,26 @@ final class MinecraftSetup {
         return app!=null?Path.of(app,".minecraft"):Path.of(System.getProperty("user.home"),
             System.getProperty("os.name").contains("Mac")?"Library/Application Support/minecraft":".minecraft");
     }
-    static long pulse(Path day){
-        if(day==null)return 0;
-        Path file=day.resolveSibling("realms-water").resolve("bridge.live");
-        try{
-            if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)!=14)return 0;
-            long stamp=Files.getLastModifiedTime(file).toMillis(),age=System.currentTimeMillis()-stamp;
-            return age>=0 && age<15000 && "realms-26.2-v1".equals(Files.readString(file))?stamp:0;
-        }catch(IOException e){return 0;}
+    private record Heartbeat(long stamp,String signal){}
+    private static Heartbeat heartbeat(Path day){
+        if(day!=null)try{
+            Path file=day.resolveSibling("realms-water").resolve("bridge.live");
+            if(Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)&&Files.size(file)<=128){
+                long stamp=Files.getLastModifiedTime(file).toMillis(),age=System.currentTimeMillis()-stamp;
+                if(age>=0 && age<15000){
+                    String value=Files.readString(file);
+                    if(value.startsWith("realms-26.2-"))return new Heartbeat(stamp,value);
+                }
+            }
+        }catch(IOException ignored){}
+        return new Heartbeat(0,"");
     }
-    static String signal(Path day){return pulse(day)>0?"Minecraft connected":"No live signal";}
+    static String live(Path day){return heartbeat(day).signal;}
+    static long pulse(Path day){return heartbeat(day).stamp;}
+    static String signal(Path day){
+        String value=live(day);
+        return value.isEmpty()?"No live signal":value.equals(BridgeUpdate.SIGNAL)?"Minecraft connected • Bridge "+BridgeUpdate.VERSION:"Bridge update required";
+    }
     static boolean imagery(Path day){
         if(day==null || !Files.isDirectory(day))return false;
         try(var files=Files.list(day)){
@@ -92,7 +102,7 @@ final class MinecraftSetup {
         boolean live=stamp>0 && (checking<0 || stamp>checking);
         if(live)checking=-1;
         status.setForeground(live?new Color(16,112,68):new Color(145,78,12));
-        String state=live?"● Connected to Minecraft 26.2":checking>=0 && System.currentTimeMillis()-checking<12000?
+        String state=live?signal(day):checking>=0 && System.currentTimeMillis()-checking<12000?
             "Waiting for a fresh signal…":"No live signal • enter this Overworld with the bridge";
         status.setText(day==null?"Waiting for a JourneyMap world…":state);
         if(day!=null)feedback.setText(ready?"Day map available • saved imagery works offline":"Waiting for day tiles • explore and save your world");

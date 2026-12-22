@@ -28,8 +28,8 @@ final class ReleaseNotes {
         card.setBackground(cream);
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
-            +"<h1>Map your whole Overworld!</h1>"
-            +"Skip the flyover. Turn a saved Java world into a map in one scan.</body></html>");
+            +"<h1>Your bridge updates itself!</h1>"
+            +"Open your Minecraft planet and Realms checks the companion for you.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);
@@ -37,13 +37,13 @@ final class ReleaseNotes {
         card.add(heading,BorderLayout.NORTH);
         JLabel changes=new JLabel("""
             <html><body style='width:360px'>
-            <b>Where does your world end?</b><br>
-            Choose Manage → Scan saved Minecraft world. Map every saved chunk or set a rectangle and let the ocean take over beyond its edges.
-            <br><br><b>Follow the road uphill</b><br>
-            Deepslate slabs now count on ramps. Update the companion in Minecraft setup, then scan an existing save to fill missing road sections.
-            <br><br><b>Pick your view in iD</b><br>
-            Switch between Carto, Satellite and Hybrid in Backgrounds. Satellite fills gaps in JourneyMap coverage with colours from the saved terrain.
-            <br><br><i>Your Minecraft save stays untouched.</i>
+            <b>One less download</b><br>
+            When a linked world needs a new bridge, Realms backs up the old mod and installs the bundled version in your Minecraft instance.
+            <br><br><b>Jump back into your world</b><br>
+            Relaunch Minecraft with Fabric, enter the Overworld and choose Check again. Realms waits for the new bridge to connect before opening your map.
+            <br><br><b>Mapping a saved world?</b><br>
+            Offline scans still work without a mod. Use Manage → Scan saved Minecraft world to get started.
+            <br><br><i>Your game version, other mods and world saves stay untouched.</i>
             </body></html>
             """);
         changes.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,14));

@@ -213,7 +213,16 @@ final class Launcher extends JFrame {
             @Override protected Void doInBackground() { try { work.run(); } catch (Throwable t) { err = t; } return null; }
             @Override protected void done() {
                 setCursor(Cursor.getDefaultCursor());
-                if (err != null) { Throwable c = err.getCause() != null && err instanceof RuntimeException ? err.getCause() : err; status.setText("Failed."); error("That didn't work.", c); }
+                if (err != null) {
+                    Throwable c = err.getCause() != null && err instanceof RuntimeException ? err.getCause() : err;
+                    if(c instanceof BridgeUpdate.Pause pause){
+                        status.setText("Minecraft map stopped");
+                        Object[] options=pause.retry?new Object[]{"Check again","Later"}:new Object[]{"OK"};
+                        int action=JOptionPane.showOptionDialog(Launcher.this,pause.getMessage(),"Minecraft map paused",
+                            JOptionPane.DEFAULT_OPTION,JOptionPane.INFORMATION_MESSAGE,null,options,options[0]);
+                        if(pause.retry && action==0){busy(text,work,then);return;}
+                    }else{status.setText("Failed.");error("That didn't work.", c);}
+                }
                 else { status.setText("Done."); if (then != null) then.run(); }
                 refresh();
             }

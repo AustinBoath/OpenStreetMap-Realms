@@ -50,6 +50,7 @@ final class PlanetRuntime implements AutoCloseable {
     String url() { return "http://localhost:" + meta.port; }
 
     void start() throws Exception {
+        Path linkedDay=meta.minecraft()?BridgeUpdate.check(dir):null;
         db = new GeoDb(dir.resolve("db"));
         acc = new Accounts(db);
         tiles = new CartoRenderer(db, meta, dir,()->{
@@ -76,8 +77,7 @@ final class PlanetRuntime implements AutoCloseable {
         http.setExecutor(pool);
         http.createContext("/", this::handle);
         if(meta.minecraft()){
-            Path link=dir.resolve("journeymap.path");
-            Path day=Files.isRegularFile(link)?Path.of(Files.readString(link)):dir.resolve("survey");
+            Path day=linkedDay!=null?linkedDay:dir.resolve("survey");
             long owner=acc.list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id();
             minecraft=new MinecraftWorld(day,db,owner);
             minecraft.survey=dir.resolve("survey");

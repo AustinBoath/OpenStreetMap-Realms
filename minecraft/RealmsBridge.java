@@ -82,7 +82,8 @@ public final class RealmsBridge implements ClientModInitializer {
             Files.createDirectories(dir);
             Path tmp=Files.createTempFile(dir,"signal",".part");
             try {
-                Files.writeString(tmp,"realms-26.2-v1");
+                Files.writeString(tmp,"realms-26.2-v1/"+net.fabricmc.loader.api.FabricLoader.getInstance()
+                    .getModContainer("realms_bridge").orElseThrow().getMetadata().getVersion().getFriendlyString());
                 Files.move(tmp,dir.resolve("bridge.live"),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
             } finally { Files.deleteIfExists(tmp); }
         } catch(Exception e){ System.err.println("Realms connection: "+e); }

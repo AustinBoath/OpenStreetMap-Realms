@@ -14,9 +14,9 @@ public class MinecraftTest {
             MinecraftScanTest.test(root.resolve("scan"));
             var pm=new PlanetManager(root);
             var meta=pm.create("Overworld","MINECRAFT","admin","1234");
-            Path day=Files.createDirectories(root.resolve("world/day"));
             Path game=Files.createDirectories(root.resolve("instance"));
             Path linked=Files.createDirectories(game.resolve("journeymap/data/sp/My Town/overworld/day"));
+            Path day=game.resolve("journeymap/data/sp/Offline/overworld/day");
             Files.createDirectories(linked.getParent().getParent().resolve("the_nether/day"));
             check(MinecraftSetup.maps(game).equals(java.util.List.of(linked)));
             check(MinecraftSetup.pulse(linked)==0);
@@ -33,7 +33,9 @@ public class MinecraftTest {
                 try{ MinecraftSetup.install(game,false);throw new AssertionError(); }
                 catch(FileAlreadyExistsException expected){}
                 MinecraftSetup.install(game,true);
+                BridgeUpdateTest.test(meta,pm.dir(meta.id),linked,game);
             }
+            Files.createDirectories(day);
             Path samples=Files.createDirectories(day.resolveSibling("realms-water"));
             var image=new BufferedImage(512,512,BufferedImage.TYPE_INT_ARGB);
             image.setRGB(511,0,0xff117733);
