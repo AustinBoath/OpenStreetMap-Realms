@@ -81,6 +81,10 @@ final class Pages {
         String png=m.websiteLogo;
         String icon=png.isEmpty()?"/static/ogf/images/osm_logo.svg":"data:image/png;base64,"+png;
         String brand=png.isEmpty()?name:"<img class='realm-logo' src='"+icon+"' alt='"+name+"'>";
+        if(m.minecraft() && png.isEmpty()){
+            icon="/static/ogf/images/MinecraftStreetMap.png";
+            brand="<img class='realm-logo minecraft-logo' src='"+icon+"' alt='MinecraftStreetMap' title='"+name+"'>";
+        }
         var values=java.util.Map.of("SCRIPT",script,"CREDITS",credits,"ACCOUNT",account,"PLANET",name,"BRAND",brand,"FAVICON",icon);
         return java.util.regex.Pattern.compile("@@([A-Z]+)@@").matcher(page)
             .replaceAll(match->java.util.regex.Matcher.quoteReplacement(values.get(match.group(1))));

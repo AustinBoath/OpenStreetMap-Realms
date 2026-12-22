@@ -15,10 +15,13 @@ final class WebsiteLogo extends JPanel {
     private final JButton reset = new JButton("Use realm name");
     private final String name;
     private String png;
+    private final boolean minecraft;
 
     WebsiteLogo(PlanetMeta planet) {
         super(new BorderLayout(0,12));
-        name=planet.name;
+        minecraft=planet.minecraft();
+        name=minecraft?"MinecraftStreetMap":planet.name;
+        if(minecraft)reset.setText("Restore MinecraftStreetMap");
         png=planet.websiteLogo;
         setBorder(BorderFactory.createEmptyBorder(18,18,18,18));
         add(new JLabel("Website header"),BorderLayout.NORTH);
@@ -55,7 +58,17 @@ final class WebsiteLogo extends JPanel {
                     Math.max(1,(int)(image.getHeight()*scale)),Image.SCALE_SMOOTH)));
             }catch(IOException|IllegalArgumentException e){png="";}
         }
-        preview.setText(png.isEmpty()?name:"");
+        if(png.isEmpty() && minecraft){
+            try{
+                var image=ImageIO.read(Dirs.web().resolve("ogf/images/MinecraftStreetMap.png").toFile());
+                if(image!=null){
+                    int h=image.getHeight();
+                    var visible=image.getSubimage(0,h/2-h*9/32,image.getWidth(),h*9/16);
+                    preview.setIcon(new ImageIcon(visible.getScaledInstance(-1,36,Image.SCALE_SMOOTH)));
+                }
+            }catch(IOException ignored){ /* show the product name while assets are unavailable */ }
+        }
+        preview.setText(preview.getIcon()==null?name:"");
         reset.setEnabled(!png.isEmpty());
     }
 

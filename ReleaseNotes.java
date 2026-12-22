@@ -28,8 +28,8 @@ final class ReleaseNotes {
         card.setBackground(cream);
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
-            +"<h1>Map the world you built!</h1>"
-            +"New guided setup finds your worlds and checks the live connection.</body></html>");
+            +"<h1>Meet MinecraftStreetMap!</h1>"
+            +"Look for the pixel grass block and red map pin on your Minecraft realm.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);
@@ -37,8 +37,8 @@ final class ReleaseNotes {
         card.add(heading,BorderLayout.NORTH);
         JLabel changes=new JLabel("""
             <html><body style='width:360px'>
-            <b>Follow a river all the way to the sea</b><br>
-            Explore with the Fabric 26.2 companion. Realms draws rivers and coastlines from the surface blocks you discover.
+            <b>Make the map your own</b><br>
+            Minecraft realms now have their own logo. Your custom logo stays in place. Choose Manage → Website settings to restore MinecraftStreetMap.
             <br><br><b>Take your first road trip in Carto</b><br>
             Dirt paths appear as gravel roads. Exposed deepslate and cobbled deepslate strips longer than 10 m can become sealed roads.
             <br><br><b>Where does your town end?</b><br>

@@ -19,6 +19,14 @@ public class WebsiteLogoTest {
             g.setColor(java.awt.Color.RED);g.fillRect(300,0,600,200);g.dispose();
             ImageIO.write(image,"png",source.toFile());
             String encoded=WebsiteLogo.encode(source);
+            if(Files.exists(Dirs.web().resolve("ogf/index.html"))){
+                if(Pages.viewer(p,null).contains("MinecraftStreetMap.png"))throw new AssertionError("Unexpected sandbox logo");
+                PlanetMeta mc=new PlanetMeta();mc.name="Overworld";mc.type="MINECRAFT";
+                if(!Pages.viewer(mc,null).contains("MinecraftStreetMap.png"))throw new AssertionError("No Minecraft default");
+                if(ImageIO.read(Dirs.web().resolve("ogf/images/MinecraftStreetMap.png").toFile())==null)throw new AssertionError("Missing artwork");
+                mc.websiteLogo=encoded;
+                if(Pages.viewer(mc,null).contains("MinecraftStreetMap.png"))throw new AssertionError("Custom logo replaced");
+            }
             var output=ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(encoded)));
             if(output.getWidth()!=408||output.getHeight()!=68||output.getRGB(0,0)!=0||output.getRGB(200,30)!=0xffff0000)
                 throw new AssertionError("Logo size or transparency changed");

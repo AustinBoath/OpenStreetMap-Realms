@@ -64,6 +64,7 @@ site=view('site').split('<% if defined?')[0]
 site=site.replace('<%= I18n.locale %>','en').replace('<%= dir %>','ltr').replace('<%= body_class %>','site map-layout')
 header=view('_header').split('    <%= content_for :header')[0]
 header=header.replace('<%= root_path %>','/')
+shutil.copy("minecraft/MinecraftStreetMap.png",dest/"images"/"MinecraftStreetMap.png")
 header=re.sub(r'<picture>.*?</picture>\s*<%= t "layouts.project_name.h1" %>', '@@BRAND@@', header, flags=re.S)
 assert '@@BRAND@@' in header
 header+="""
@@ -94,6 +95,7 @@ header nav.secondary{max-width:42%;overflow:hidden;white-space:nowrap;text-overf
 header h1{max-width:min(42vw,420px);padding:0 12px;display:flex;align-items:center}
 header h1 a.geolink{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header h1 .realm-logo{display:block;max-width:100%;width:auto;height:34px;object-fit:contain}
+header h1 .minecraft-logo{width:228px;height:auto;aspect-ratio:228 / 42;object-fit:cover;object-position:center}
 @media(max-width:850px){header nav.secondary{display:none}header h1{max-width:calc(100vw - 218px);font-size:16px;padding:0 6px}}
 @media(max-width:400px){header nav.primary{padding:9px 0}header nav.primary .btn{padding:6px}header h1{max-width:calc(100vw - 174px)}}
 @media(max-width:850px){#agent_tab{position:fixed;bottom:36px;right:12px;z-index:1100;background:white;color:#234;border-radius:6px}}
