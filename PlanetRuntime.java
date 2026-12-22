@@ -230,6 +230,12 @@ final class PlanetRuntime implements AutoCloseable {
     private Accounts.User principal(HttpExchange ex) {
         String auth = ex.getRequestHeaders().getFirst("Authorization");
         if (auth != null) {
+            // A non-secret iD session marker only. The HttpOnly cookie authenticates each request.
+            if(meta.minecraft() && auth.equals("Bearer realms-session")){
+                Accounts.User current=sessionUser(ex);
+                if(current==null)throw new ApiError(401,"Sign in to this realm again.");
+                return current;
+            }
             if (auth.regionMatches(true, 0, "Bearer ", 0, 7)) { Accounts.User u = acc.byToken(auth.substring(7).trim()); if (u != null) return u; }
             else if (auth.regionMatches(true, 0, "Basic ", 0, 6)) {
                 try {
@@ -392,7 +398,27 @@ final class PlanetRuntime implements AutoCloseable {
             return;
         }
         if (path.equals("/edit")) { redirect(ex, "/edit/", null); return; }
-        if (path.equals("/edit/") || path.equals("/edit/index.html")) { text(ex, 200, "text/html", Pages.editor(meta)); return; }
+        if (path.equals("/edit/") || path.equals("/edit/index.html")) {
+            var user=sessionUser(ex);
+            boolean desktop=meta.minecraft() && meta.autoLogin && user!=null && user.canEdit();
+            text(ex,200,"text/html",Pages.editor(meta,desktop));return;
+        }
+        if(meta.minecraft() && path.startsWith("/cdn/")){
+            String local=switch(path){
+                case "/cdn/oci/dist/json/featureCollection.min.json","/cdn/nsi/dist/json/featureCollection.min.json" -> "{\"type\":\"FeatureCollection\",\"features\":[]}";
+                case "/cdn/oci/dist/json/resources.min.json" -> "{\"resources\":{}}";
+                case "/cdn/oci/dist/json/defaults.min.json" -> "{\"defaults\":{}}";
+                case "/cdn/nsi/dist/json/nsi.min.json" -> "{\"nsi\":{}}";
+                case "/cdn/nsi/dist/wikidata/wikidata.min.json" -> "{\"wikidata\":{}}";
+                case "/cdn/nsi/dist/wikidata/dissolved.min.json" -> "{\"dissolved\":{}}";
+                case "/cdn/nsi/dist/json/replacements.min.json" -> "{\"replacements\":{}}";
+                case "/cdn/nsi/dist/json/trees.min.json" -> "{\"trees\":{}}";
+                case "/cdn/nsi/dist/json/genericWords.min.json" -> "{\"genericWords\":[]}";
+                case "/cdn/nominatim/reverse" -> "{}";
+                default -> path.startsWith("/cdn/taginfo/")?"{\"data\":[],\"total\":0}":null;
+            };
+            if(local!=null){text(ex,200,"application/json",local);return;}
+        }
         if (path.startsWith("/edit/")) { staticFile(ex, Dirs.web().resolve("id"), path.substring(6)); return; }
         if (path.startsWith("/static/leaflet/")) { staticFile(ex, Dirs.web().resolve("leaflet"), path.substring(16)); return; }
         if (path.startsWith("/cdn/schema/")) { staticFile(ex, Dirs.web().resolve("schema"), path.substring(12)); return; }

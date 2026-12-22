@@ -71,13 +71,16 @@ final class Pages {
             + "onEachFeature:(f,l)=>{if(f.properties?.name){let label=document.createElement('span');label.textContent=f.properties.name;l.bindTooltip(label);}}}).addTo(map);"
             + "const title=document.createElement('span');title.textContent=mod.name;layersControl.addOverlay(layer,title.innerHTML);}});"
             + "function sync(){var c=map.getCenter(),zz=map.getZoom();history.replaceState(null,'','#map='+zz+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5));"
-            + "document.getElementById('edit').href='/edit/#map='+Math.max(zz,16)+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5);}"
+            + "document.getElementById('edit').href='/edit/#map='+Math.max(zz,16)+'/'+c.lat.toFixed(5)+'/'+c.lng.toFixed(5)"
+            + (m.minecraft()?"+'&background='+(map.hasLayer(satellite)?'journeymap':'realms-planet')":"")
+            + ";}"
             + "L.control.scale({maxWidth:160,metric:true,imperial:false}).addTo(map);"
             + "map.on('moveend',sync);sync();var tv=null;"
             + "function poll(){fetch('/status.json?since='+(tv===null?'':tv)+'&wait=25').then(function(r){return r.json()}).then(function(s){if(tv!==null&&s.tileVersion!==tv){planetTiles.setUrl('/tiles/{z}/{x}/{y}.png?v='+s.tileVersion);if(typeof ink!=='undefined')ink.setUrl(planetTiles._url);}tv=s.tileVersion;poll();}).catch(function(){setTimeout(poll,3000);});}poll();"
             + (m.concept() ? conceptViewerLoad() : "")
             ;
-        if(m.minecraft())script=script.replace("toFixed(5)","toFixed(7)");
+        if(m.minecraft())script=script.replace("toFixed(5)","toFixed(7)")
+            + "map.on('baselayerchange',sync);";
         String png=m.websiteLogo;
         String icon=png.isEmpty()?"/static/ogf/images/osm_logo.svg":"data:image/png;base64,"+png;
         String brand=png.isEmpty()?name:"<img class='realm-logo' src='"+icon+"' alt='"+name+"'>";
@@ -112,7 +115,9 @@ final class Pages {
     }
 
     /** The iD editor page, wired to this planet. */
-    static String editor(PlanetMeta m) {
+    static String editor(PlanetMeta m) { return editor(m,false); }
+
+    static String editor(PlanetMeta m,boolean desktopSession) {
         double z = Math.max(m.zoom, 16);
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" + h(m.name) + " - iD</title><link rel=\"stylesheet\" href=\"iD.css\">"
             + "<link rel=\"icon\" href=\"data:image/png;base64,iVBORw0KGgo=\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no\"/>"
@@ -122,7 +127,10 @@ final class Pages {
             + "if(!/background=/.test(location.hash)){location.hash=location.hash+'&background="+(m.minecraft()?"journeymap":"realms-planet")+"';}"
             + "var container=document.getElementById('id-container');var s=document.createElement('script');s.src='iD.min.js';s.onload=s.onerror=function(){"
             + "if(typeof iD==='undefined'||!iD.utilDetect().support){container.innerHTML='Sorry, your browser is not supported.';return;}"
-            + "var context=iD.coreContext().assetPath('').containerNode(container);window.context=context;context.init();};document.head.appendChild(s);"
+            + "var context=iD.coreContext().assetPath('').containerNode(container);window.context=context;"
+            + (m.minecraft()?"context.connection().tileZoom(17);":"")
+            + (desktopSession?"context.preauth({url:location.origin,apiUrl:location.origin,client_id:'realms-id',access_token:'realms-session'});":"")
+            + "context.init();};document.head.appendChild(s);"
             + "</script>" + (m.minecraft()?MinecraftLayers.TRACE:"") + (m.concept()?ConceptImport.toolbar():"") + "</body></html>";
     }
 

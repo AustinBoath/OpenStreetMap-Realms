@@ -9,14 +9,79 @@ final class MinecraftLayers {
         """;
 
     static final String TRACE="""
-        <details style="position:fixed;top:76px;right:64px;background:#fff;color:#153f32;border-radius:6px;
-          box-shadow:0 2px 10px #0003;padding:10px;z-index:500;max-width:260px;font:14px/1.5 system-ui">
-          <summary style="cursor:pointer;font-weight:600">Trace JourneyMap</summary>
-          Choose <b>Trace JourneyMap</b> or <b>Carto</b> in Background settings.
-          Draw a closed line around a town or state. Under Tags, set
-          <b>boundary=administrative</b> and <b>admin_level=8</b> for a town or <b>4</b> for a state.
-          Add a name and save to this realm.
-        </details>
+        <style>
+        body #id-container{height:calc(100% - 42px)}
+        #mc-tools{display:flex;align-items:center;gap:6px;box-sizing:border-box;height:42px;padding:5px 10px;
+          font:13px system-ui;color:white;background:#163c36;overflow:auto;white-space:nowrap}
+        #mc-tools button{background:#fff;color:#153b33;padding:5px 10px;border:0;border-radius:4px;font:inherit;cursor:pointer}
+        #mc-tools button[aria-pressed=true]{background:#ffd585}
+        #mc-tools button:disabled{opacity:.6}
+        #mc-note{margin-left:6px}
+        #id-container .main-map,#id-container .layer-background{background-color:#d8e2da}
+        </style>
+        <div id="mc-tools" role="toolbar" aria-label="Minecraft editing">
+          <button data-source="realms-planet">Carto</button><button data-source="journeymap">JourneyMap</button>
+          <button data-pane="background">Backgrounds</button><button data-pane="map-data">Layers</button>
+          <button data-operation="Continue" title="Select a line endpoint first">Continue line</button>
+          <button data-operation="Merge" title="Shift-select two lines with a shared endpoint">Join lines</button>
+          <button id="mc-back" hidden>Back to editing</button>
+          <span id="mc-note" role="status">Opening iD…</span>
+        </div>
+        <script>
+        (function(){
+          const bar=document.querySelector('#mc-tools'),note=document.querySelector('#mc-note'),back=document.querySelector('#mc-back');
+          document.body.prepend(bar);
+          const buttons=bar.querySelectorAll('button');
+          let last='',until=0;
+          function tell(message){note.textContent=message;until=Date.now()+4500;}
+          function update(){
+            const c=window.context,mode=c?.mode?.()?.id;
+            for(const button of buttons)button.disabled=!mode || (mode==='save' && button!==back);
+            if(!mode)return;
+            const bg=c.background().baseLayerSource()?.id;
+            for(const button of bar.querySelectorAll('[data-source]'))button.setAttribute('aria-pressed',String(button.dataset.source===bg));
+            const busy=mode==='save';
+            back.hidden=!busy || c.uploader().isSaving();
+            if(last!==mode)until=0;
+            last=mode;
+            if(Date.now()<until)return;
+            const label=busy?(c.uploader().isSaving()?'Uploading…':'Finish sign-in, resolve errors and add a comment.'):
+              !c.editableDataEnabled()?'Zoom in to edit and enable OSM data in Layers.':
+              mode==='draw-line'?'Click to add points. Enter finishes the line.':
+              mode==='select'?'Select an endpoint to continue, or Shift-select connected lines.':
+              bg==='journeymap'?'Trace explored areas or switch to Carto.':'Draw a closed line for a border and tag boundary=administrative.';
+            if(note.textContent!==label)note.textContent=label;
+          }
+          bar.onclick=function(e){
+            const b=e.target.closest('button'),c=window.context;
+            if(!b || b.disabled || !c)return;
+            b.blur();
+            if(b===back){if(!c.uploader().isSaving())c.enter(iD.modeBrowse(c));return;}
+            const {source,pane,operation}=b.dataset;
+            if(source){
+              const bg=c.background(),layer=bg.findSource(source);
+              if(layer)bg.baseLayerSource(layer);
+              else tell('Background unavailable. Reopen the editor.');
+            }else if(pane){
+              const panel=c.container().select('.map-panes .'+pane+'-pane');
+              if(!panel.empty())c.ui().togglePanes(panel.classed('shown')?undefined:panel);
+            }else{
+              const ids=c.selectedIDs(),join=operation==='Merge';
+              const help=join?'Shift-select two lines sharing an endpoint.':'Select a single endpoint of an open line.';
+              if(c.mode().id!=='select'||!ids.length||join && (ids.length!==2||ids.some(id=>c.entity(id).geometry(c.graph())!=='line')))return tell(help);
+              if(join){
+                const [a,b]=ids.map(id=>c.entity(id));
+                if(![a.first(),a.last()].some(id=>id===b.first() || id===b.last()))return tell(help);
+              }
+              const op=iD['operation'+operation](c,ids);
+              if(!op.available() || op.disabled())return tell(help);
+              c.ui().closeEditMenu();op();
+            }
+            update();
+          };
+          update();setInterval(update,350);
+        })();
+        </script>
         """;
 
     static final String VIEWER="""

@@ -54,6 +54,8 @@ for old, new, what in [
     ("https://nominatim.openstreetmap.org/", "/cdn/nominatim/", "nominatim"),
 ]:
     js = once(js, old, new, what)
+# iD also refreshes Norwegian street-photo metadata after a successful save.
+js = once(js, 'async function Xee(){let t=bG+It({service:"WFS"', 'async function Xee(){if(document.getElementById(\'mc-tools\'))return [];let t=bG+It({service:"WFS"', "skip real-world road photos in Minecraft")
 open(os.path.join(dst, "iD.min.js"), "w", encoding="utf8").write(js)
 for f in ("iD.css", "land.html"): shutil.copy(os.path.join(dist, f), dst)
 for d in ("img", "locales"): shutil.copytree(os.path.join(dist, d), os.path.join(dst, d))

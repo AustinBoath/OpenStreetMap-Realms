@@ -29,7 +29,7 @@ final class ReleaseNotes {
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
             +"<h1>Meet MinecraftStreetMap!</h1>"
-            +"Look for the pixel grass block and red map pin on your Minecraft realm.</body></html>");
+            +"Your Minecraft map has a new logo and new editing controls in iD.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);
@@ -39,10 +39,10 @@ final class ReleaseNotes {
             <html><body style='width:360px'>
             <b>Make the map your own</b><br>
             Minecraft realms now have their own logo. Your custom logo stays in place. Choose Manage → Website settings to restore MinecraftStreetMap.
-            <br><br><b>Take your first road trip in Carto</b><br>
-            Dirt paths appear as gravel roads. Exposed deepslate and cobbled deepslate strips longer than 10 m can become sealed roads.
-            <br><br><b>Where does your town end?</b><br>
-            Switch between Carto, JourneyMap Satellite and Hybrid. Trace your town limits or draw an entire state in iD.
+            <br><br><b>Connect your roads</b><br>
+            Select an endpoint and choose Continue line. Shift-select two roads sharing an endpoint and choose Join lines.
+            <br><br><b>Trace without losing your place</b><br>
+            Switch between Carto and JourneyMap from the new toolbar. Open Backgrounds or Layers without covering the editor controls.
             <br><br><i>Each chunk imports once so your edits stay put.</i>
             </body></html>
             """);
