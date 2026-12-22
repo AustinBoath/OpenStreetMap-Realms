@@ -134,7 +134,12 @@ final class Launcher extends JFrame {
         sys.setForeground(pine);
         south.setBorder(BorderFactory.createEmptyBorder(12,20,12,20));
         south.add(status, BorderLayout.WEST);
-        south.add(sys, BorderLayout.EAST);
+        JPanel info=new JPanel(new FlowLayout(FlowLayout.RIGHT,10,0));
+        info.setOpaque(false);
+        JButton news=button("What’s new",pine,cream);
+        news.addActionListener(e -> ReleaseNotes.show(this));
+        info.add(sys);info.add(news);
+        south.add(info, BorderLayout.EAST);
         getContentPane().add(south, BorderLayout.SOUTH);
 
         addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { quit(); } });
@@ -326,10 +331,13 @@ final class Launcher extends JFrame {
     }
 
     // ------------------------------------------------------------------ actions
-    private void newPlanet() {
+    private void newPlanet() { newPlanet(false); }
+
+    void newPlanet(boolean minecraft) {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
         JPasswordField p1 = new JPasswordField("1234",24), p2 = new JPasswordField("1234",24);
         JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap", "Concept Mode - Earth with editable OpenStreetMap imports","Minecraft - JourneyMap (Fabric 26.2)"});
+        if(minecraft)type.setSelectedIndex(6);
         var presets=Mods.list().stream().filter(m->m.enabled()&&!m.country().isEmpty()).toList();
         for(var mod:presets)type.addItem("Mod · "+mod.name());
         JPanel pn = new JPanel(new GridLayout(0, 1, 4, 4));

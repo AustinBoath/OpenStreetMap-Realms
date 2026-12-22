@@ -79,6 +79,11 @@ public class MinecraftTest {
             check(ReleaseNotes.due(file,"1"));
             Files.writeString(file,"1");
             check(!ReleaseNotes.due(file,"1") && ReleaseNotes.due(file,"2"));
+            int[] count={0};
+            for(String build:java.util.List.of("1","2","2","3","3"))
+                ReleaseNotes.once(file,build,()->count[0]++);
+            check(count[0]==2 && Files.readString(file).equals("3"));
+            javax.swing.SwingUtilities.invokeAndWait(()->check(ReleaseNotes.card().getPreferredSize().height>200));
             check(Pages.editor(meta).contains("background=journeymap"));
             check(!Pages.editor(new PlanetMeta()).contains("journeymap"));
             if(args.length>0){

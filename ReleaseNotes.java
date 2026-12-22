@@ -1,29 +1,80 @@
 package realms;
 
+import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.nio.file.*;
 import javax.swing.*;
 
+/** Desktop only. The installed build changes after restart, not when an update is downloaded. */
 final class ReleaseNotes {
     static boolean due(Path file,String version) throws IOException {
         return !Files.exists(file)||!Files.readString(file).equals(version);
     }
-    static void onLaunch(JFrame window) {
-        Path file=Dirs.home().resolve("last-news.txt");
-        String version=Version.APP+" • "+Updater.installed();
+    static void once(Path file,String version,Runnable popup) throws IOException {
+        if(!due(file,version))return;
+        popup.run();
+        Files.writeString(file,version);
+    }
+    static void onLaunch(Launcher window) {
         try {
-            if(!due(file,version))return;
-            JOptionPane.showMessageDialog(window,"""
-                <html><body style='width:340px;padding:8px'>
-                <h2 style='color:#1e483d'>Your Minecraft world is on the map!</h2>
-                <p>Explore a river in Minecraft, then follow its banks in Realms.
-                Trace gravel paths and sealed roads in Carto, right down to the block.</p>
-                <p><b>See every block.</b> Switch between Carto, JourneyMap Satellite and Hybrid.</p>
-                <p><b>Draw your borders.</b> Trace towns, states and roads in iD over the terrain you explored.</p>
-                <p><b>Get started</b> → New planet → Minecraft (Fabric 26.2).</p>
-                </body></html>
-                ""","What’s new in Realms "+version,JOptionPane.PLAIN_MESSAGE);
-            Files.writeString(file,version);
+            once(Dirs.home().resolve("last-news.txt"),Version.APP+" • "+Updater.installed(),()->show(window));
         }catch(IOException e){System.err.println("Release notes: "+e);}
+    }
+
+    static JPanel card(){
+        Color pine=new Color(25,66,54),cream=new Color(250,248,239);
+        JPanel card=new JPanel(new BorderLayout());
+        card.setBackground(cream);
+        JLabel heading=new JLabel("<html><body style='width:360px'>"
+            +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
+            +"<h1>Map the world you built!</h1>"
+            +"Your Minecraft Overworld now has its own editable map in Realms.</body></html>");
+        heading.setOpaque(true);
+        heading.setBackground(pine);
+        heading.setForeground(cream);
+        heading.setBorder(BorderFactory.createEmptyBorder(18,24,20,24));
+        card.add(heading,BorderLayout.NORTH);
+        JLabel changes=new JLabel("""
+            <html><body style='width:360px'>
+            <b>Follow a river all the way to the sea</b><br>
+            Explore with the Fabric 26.2 companion. Realms draws rivers and coastlines from the surface blocks you discover.
+            <br><br><b>Take your first road trip in Carto</b><br>
+            Dirt paths appear as gravel roads. Exposed deepslate and cobbled deepslate strips longer than 10 m can become sealed roads.
+            <br><br><b>Where does your town end?</b><br>
+            Switch between Carto, JourneyMap Satellite and Hybrid. Trace your town limits or draw an entire state in iD.
+            <br><br><i>Each chunk imports once so your edits stay put.</i>
+            </body></html>
+            """);
+        changes.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,14));
+        changes.setForeground(pine);
+        changes.setBorder(BorderFactory.createEmptyBorder(18,24,12,24));
+        card.add(changes,BorderLayout.CENTER);
+        return card;
+    }
+
+    static void show(Launcher owner){
+        var dialog=new JDialog(owner,"What’s new in "+Version.NAME,true);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        var body=card();
+        var buttons=new JPanel(new FlowLayout(FlowLayout.RIGHT,10,10));
+        buttons.setBackground(body.getBackground());
+        var close=Launcher.button("Got it",new Color(232,229,216),new Color(25,66,54));
+        var create=Launcher.button("New Minecraft planet…",new Color(25,66,54),Color.WHITE);
+        close.addActionListener(e->dialog.dispose());
+        create.addActionListener(e->{dialog.dispose();SwingUtilities.invokeLater(()->owner.newPlanet(true));});
+        buttons.add(close);buttons.add(create);
+        dialog.getRootPane().setDefaultButton(close);
+        dialog.getRootPane().registerKeyboardAction(e->dialog.dispose(),KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE,0),JComponent.WHEN_IN_FOCUSED_WINDOW);
+        var scroll=new JScrollPane(body);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        dialog.add(scroll,BorderLayout.CENTER);
+        dialog.add(buttons,BorderLayout.SOUTH);
+        dialog.pack();
+        var screen=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        dialog.setSize(Math.min(screen.width,dialog.getWidth()+20),Math.min(screen.height-35,dialog.getHeight()));
+        dialog.setLocationRelativeTo(owner);
+        dialog.setVisible(true);
     }
 }
