@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.concurrent.*;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
-import javax.swing.*;
 
 final class MinecraftWorld implements AutoCloseable {
     static final double R = 6378137, WIDTH = Math.PI*2*R;
@@ -20,41 +19,6 @@ final class MinecraftWorld implements AutoCloseable {
     static final Pattern REGION = Pattern.compile("(-?[0-9]{1,5}),(-?[0-9]{1,5})[.]png");
     static final Pattern CHUNK = Pattern.compile("(-?[0-9]{1,7}),(-?[0-9]{1,7})[.]bin");
 
-    static Path choose(Component parent) {
-        String home=System.getProperty("user.home");
-        String app=System.getenv("APPDATA");
-        Path game=app!=null ? Path.of(app,".minecraft") : Path.of(home,
-            System.getProperty("os.name").contains("Mac")?"Library/Application Support/minecraft":".minecraft");
-        while(true) {
-            int action=JOptionPane.showOptionDialog(parent,
-                "Minecraft Java 26.2 • Fabric + Fabric API + JourneyMap 6.0.12\n\n"+
-                "1. Save the bridge in your instance’s mods folder and restart Minecraft.\n"+
-                "2. Explore the Overworld and let JourneyMap save its day map.\n"+
-                "3. Link journeymap/data/sp or mp → world → Overworld → day.\n\n"+
-                "Realms reads local imagery and imports surface features.\n"+
-                "Water and roads import once per chunk. Existing edits are preserved.",
-                "Connect JourneyMap",JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,
-                new String[]{"Save Fabric mod…","Link day folder…","Cancel"},"Link day folder…");
-            if(action<0 || action==2)return null;
-            JFileChooser fc=new JFileChooser(game.resolve(action==0?"mods":"journeymap/data").toFile());
-            fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if(fc.showOpenDialog(parent)!=JFileChooser.APPROVE_OPTION)continue;
-            Path dir=fc.getSelectedFile().toPath().toAbsolutePath();
-            try {
-                if(action==0) {
-                    try(var in=MinecraftWorld.class.getResourceAsStream("/"+MOD)) {
-                        if(in==null)throw new IOException("Bridge missing from this build.");
-                        Files.copy(in,dir.resolve(MOD));
-                    }
-                    JOptionPane.showMessageDialog(parent,"Saved "+MOD+". Restart Minecraft to start mapping.");
-                } else {
-                    if(!dir.getFileName().toString().equals("day"))dir=dir.resolve("day");
-                    if(!Files.isDirectory(dir))throw new IOException("Select the Overworld day folder.");
-                    return dir;
-                }
-            } catch(IOException e) { JOptionPane.showMessageDialog(parent,e.toString()); }
-        }
-    }
 
     static void link(Path planet,PlanetMeta meta,Path day) throws IOException {
         try(var files=Files.list(day)) {

@@ -1,8 +1,11 @@
 # Minecraft world type · v1 preview
 
 1. Use Minecraft Java 26.2, Java 25, Fabric Loader, Fabric API and JourneyMap. The companion was compiled against Loader 0.19.2, Fabric API 0.161.2+26.2 and JourneyMap 6.0.12. No Web Map server is required.
-2. In Realms choose New planet → Minecraft → Save Fabric mod and select your instance's mods folder. Alternatively copy Realms-Bridge-26.2.jar there once. Restart Minecraft, explore the Overworld and allow JourneyMap to save. On multiplayer servers follow their mapping rules.
-3. Choose Link day folder. Find the Overworld's day folder inside the instance's journeymap/data/sp or mp directory. Legacy Overworld folders may be named DIM0. Select the directory containing files like 0,0.png. Open the planet. Keep that directory in place.
+2. Choose New planet → Minecraft. Check the game folder, then click Install / update companion. For custom instances, select the folder containing mods. Restart Minecraft, enter the Overworld and give JourneyMap time to save. Follow multiplayer server rules.
+3. Choose a detected world and click Test connection. A fresh signal should arrive within seconds. Select Link this world. The first time you view the map, a setup guide appears. Reopen it from the map or use Manage → Minecraft setup in the launcher to update the mod. Previously installed companions need version 1.1.0 for the live check.
+
+If detection misses your world, browse to journeymap/data/sp or mp, then the world, overworld or DIM0, and day. A saved day map works offline. The mod writes a small local signal every 60 client ticks to realms-water/bridge.live. It expires after 15 seconds. No network port is opened by the mod. Keep the linked folder in place.
+
 4. Switch between Carto, Satellite and Hybrid in the layer control. Hybrid blends Carto over imagery. In Edit, choose Trace JourneyMap or Carto in the iD Background panel. Draw a closed line, set boundary=administrative, admin_level=4 for a state or 8 for a town, and name it. Save to this local realm.
 
 ## Coverage and precision

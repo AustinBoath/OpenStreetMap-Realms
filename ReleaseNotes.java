@@ -29,7 +29,7 @@ final class ReleaseNotes {
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
             +"<h1>Map the world you built!</h1>"
-            +"Your Minecraft Overworld now has its own editable map in Realms.</body></html>");
+            +"New guided setup finds your worlds and checks the live connection.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);

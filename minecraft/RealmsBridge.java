@@ -48,6 +48,8 @@ public final class RealmsBridge implements ClientModInitializer {
             var world=FileHandler.getJMWorldDir(client);
             if(world==null) { folder=null; return; }
             folder=FileHandler.getDimPath(world,level.dimension()).resolve("realms-water");
+            Path current=folder;
+            writer.execute(()->heartbeat(current));
         }
         if(folder==null) return;
         for(int n=0;n<4 && !queue.isEmpty();n++) {
@@ -71,6 +73,17 @@ public final class RealmsBridge implements ClientModInitializer {
             Path target=folder.resolve(cx+","+cz+".bin");
             writer.execute(()->save(target,cells));
         }
+    }
+
+    private static void heartbeat(Path dir) {
+        try {
+            Files.createDirectories(dir);
+            Path tmp=Files.createTempFile(dir,"signal",".part");
+            try {
+                Files.writeString(tmp,"realms-26.2-v1");
+                Files.move(tmp,dir.resolve("bridge.live"),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+            } finally { Files.deleteIfExists(tmp); }
+        } catch(Exception e){ System.err.println("Realms connection: "+e); }
     }
 
     private static void save(Path file, byte[] cells) {

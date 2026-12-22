@@ -79,6 +79,15 @@ final class Launcher extends JFrame {
         tb.addSeparator();
         JButton more = button("Manage \u25BE",pine,cream);
         JPopupMenu pop = new JPopupMenu();
+        item(pop, "Minecraft setup…", () -> {
+            PlanetMeta selected=sel();
+            if(selected==null)return;
+            if(!selected.minecraft()){JOptionPane.showMessageDialog(this,"Choose a Minecraft planet first.");return;}
+            try{
+                Path file=pm.dir(selected.id).resolve("journeymap.path");
+                if(MinecraftSetup.choose(this,Path.of(Files.readString(file)))!=null)playPlanet();
+            }catch(Exception ex){error("Could not read the linked JourneyMap folder",ex);}
+        });
         item(pop, "Planet settings...", this::settings);
         item(pop, "Website settings...", this::websiteSettings);
         item(pop, "Users...", this::users);
@@ -366,7 +375,7 @@ final class Launcher extends JFrame {
                 String n = name.getText(), u = user.getText(), pw = new String(p1.getPassword());
                 Accounts.validateNewAccount(u, pw);
                 if (n.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
-                Path day=t.equals("MINECRAFT")?MinecraftWorld.choose(this):null;
+                Path day=t.equals("MINECRAFT")?MinecraftSetup.choose(this,null):null;
                 if(t.equals("MINECRAFT") && day==null)return;
                 busy("Creating \"" + n + "\"...", () -> {
                     try { PlanetMeta created=pm.create(n, t, u, pw, (pct, msg) -> SwingUtilities.invokeLater(() -> status.setText("Generating world... " + pct + "%  -  " + msg)));

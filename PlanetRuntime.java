@@ -344,7 +344,7 @@ final class PlanetRuntime implements AutoCloseable {
             requireRead(ex);
             ex.getResponseHeaders().set("Cache-Control","no-store");
             if(path.equals("/minecraft/status")){
-                text(ex,200,"text/plain",minecraft.status);
+                text(ex,200,"text/plain",MinecraftSetup.signal(minecraft.day)+" • "+minecraft.status);
                 return;
             }
             var tile=java.util.regex.Pattern.compile("/minecraft/([0-9]{2})/([0-9]{1,7})/([0-9]{1,7})[.]png").matcher(path);

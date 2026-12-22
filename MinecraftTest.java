@@ -14,6 +14,25 @@ public class MinecraftTest {
             var pm=new PlanetManager(root);
             var meta=pm.create("Overworld","MINECRAFT","admin","1234");
             Path day=Files.createDirectories(root.resolve("world/day"));
+            Path game=Files.createDirectories(root.resolve("instance"));
+            Path linked=Files.createDirectories(game.resolve("journeymap/data/sp/My Town/overworld/day"));
+            Files.createDirectories(linked.getParent().getParent().resolve("the_nether/day"));
+            check(MinecraftSetup.maps(game).equals(java.util.List.of(linked)));
+            check(MinecraftSetup.pulse(linked)==0);
+            Path signal=Files.createDirectories(linked.resolveSibling("realms-water")).resolve("bridge.live");
+            Files.writeString(signal,"realms-26.2-v1");
+            check(MinecraftSetup.pulse(linked)>0 && MinecraftSetup.pulse(day)==0);
+            Files.setLastModifiedTime(signal,java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis()-16000));
+            check(MinecraftSetup.pulse(linked)==0);
+            if(MinecraftTest.class.getResource("/"+MOD)!=null){
+                MinecraftSetup.install(game,false);
+                try(var mod=new java.util.jar.JarFile(game.resolve("mods").resolve(MOD).toFile())){
+                    check(mod.getEntry("realms/bridge/RealmsBridge.class")!=null);
+                }
+                try{ MinecraftSetup.install(game,false);throw new AssertionError(); }
+                catch(FileAlreadyExistsException expected){}
+                MinecraftSetup.install(game,true);
+            }
             Path samples=Files.createDirectories(day.resolveSibling("realms-water"));
             var image=new BufferedImage(512,512,BufferedImage.TYPE_INT_ARGB);
             image.setRGB(511,0,0xff117733);

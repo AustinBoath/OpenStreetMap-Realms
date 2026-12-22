@@ -60,7 +60,7 @@ final class Pages {
             + "var map=new L.OSM.Map('map',{minZoom:0,maxZoom:19,zoomControl:false,worldCopyJump:true}).setView([la,lo],z);"
             + "map.updateLayers('B');L.OSM.zoom().addTo(map);"
             + "var planetTiles=map.baseLayers[0], osmTiles=map.baseLayers[1], activeBase=planetTiles;"
-            + (m.minecraft()?MinecraftLayers.VIEWER:"var layersControl=L.control.layers({'This planet':planetTiles,'OpenStreetMap':osmTiles},{},{position:'topright'}).addTo(map);")
+            + (m.minecraft()?MinecraftLayers.VIEWER.replace("__PLANET__",Integer.toHexString(java.util.Objects.hash(m.id,m.created))):"var layersControl=L.control.layers({'This planet':planetTiles,'OpenStreetMap':osmTiles},{},{position:'topright'}).addTo(map);")
             + "map.on('baselayerchange',function(e){activeBase=e.layer;});"
             + "const retry=document.getElementById('retry');retry.onclick=async()=>{await fetch('/carto-retry',{method:'POST',headers:{'X-Realms-Retry':'1'}});retry.hidden=true;if(activeBase===planetTiles)planetTiles.redraw();};"
             + "function cartoStatus(){fetch('/carto-status',{cache:'no-store'}).then(r=>r.json()).then(s=>{document.getElementById('carto').textContent=s.message;retry.hidden=!s.failed;document.getElementById('render-status').hidden=!s.failed;}).catch(()=>{});}cartoStatus();setInterval(cartoStatus,2000);"
