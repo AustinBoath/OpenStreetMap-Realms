@@ -25,6 +25,7 @@ jobs:
           echo "978ab863018d3f965e38880571c36293ea8b10a8086194159c4d5d20b50f0a57  payload/lib/h2.jar" | sha256sum -c -
           javac --release 21 -d out-main -cp payload/lib/h2.jar ./*.java
           cp minecraft/Realms-Bridge-26.2.jar out-main/
+          unzip -t out-main/Realms-Bridge-26.2.jar
           java -Djava.awt.headless=true -cp "out-main:payload/lib/h2.jar" realms.MinecraftTest
           jar --create --file payload/lib/realms-1.3.0.jar --main-class realms.Main -C out-main .
           java -cp "out-main:payload/lib/h2.jar" realms.ConceptTest
@@ -83,8 +84,8 @@ jobs:
           <key>CFBundleIdentifier</key><string>com.austinboath.openstreetmaprealms</string>
           <key>CFBundleName</key><string>OpenStreetMap Realms</string>
           <key>CFBundlePackageType</key><string>APPL</string>
-          <key>CFBundleShortVersionString</key><string>1.3.0</string>
-          <key>CFBundleVersion</key><string>1.3.0</string>
+          <key>CFBundleShortVersionString</key><string>1.5.0</string>
+          <key>CFBundleVersion</key><string>1.5.0</string>
           <key>NSHighResolutionCapable</key><true/>
           </dict></plist>
           PLIST
@@ -112,7 +113,7 @@ jobs:
           "$D/runtime/bin/java" -version
           "$D/runtime/bin/java" -Djava.awt.headless=true "-Drealms.web=$PWD/$D/web" "-Drealms.data=$PWD/$D/data" -cp "$D/lib/realms-1.3.0.jar:$D/lib/h2.jar" realms.ConceptTest
           cat > "$D/README.txt" <<'README'
-          OpenStreetMap Realms 1.3.0 - macOS/Linux preview
+          OpenStreetMap Realms 1.5.0 - macOS/Linux preview
           macOS: open the app from Applications after copying it from the disk image.
           Linux: extract the entire archive and run ./OpenStreetMap-Realms.
           Java is bundled. Official local Carto requires a running Linux-container Docker engine; without it the app uses local preview tiles.
@@ -148,4 +149,4 @@ jobs:
         run: |
           cd release
           sha256sum *.dmg *.tar.gz > SHA256SUMS.txt
-          gh release create "unix-dev-${GITHUB_RUN_NUMBER}" *.dmg *.tar.gz SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "OpenStreetMap Realms macOS and Linux preview ${GITHUB_RUN_NUMBER}" --notes "Bundled Java 21, Apple Silicon and Intel macOS, Linux x64 and ARM64. Official Carto currently requires Docker; preview tiles work without it. Manual updates. macOS ad-hoc signed, not notarized."
+          gh release create "unix-dev-${GITHUB_RUN_NUMBER}" *.dmg *.tar.gz SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "OpenStreetMap Realms macOS and Linux preview ${GITHUB_RUN_NUMBER}" --notes "New Minecraft world type with bundled Fabric 26.2 companion, JourneyMap imagery, editable surface roads and water, and iD tracing. Choose New planet → Minecraft to save the companion and link your day map. Bundled Java 21, Apple Silicon and Intel macOS, Linux x64 and ARM64. Official Carto currently requires Docker; preview tiles work without it. Manual updates. macOS ad-hoc signed, not notarized."

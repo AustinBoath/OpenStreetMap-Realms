@@ -67,6 +67,7 @@ jobs:
           go test ./...
           javac --release 21 -d out-main -cp "$D/lib/h2.jar" ./*.java
           cp minecraft/Realms-Bridge-26.2.jar out-main/
+          unzip -t out-main/Realms-Bridge-26.2.jar
           java -Djava.awt.headless=true -cp "out-main:$D/lib/h2.jar" realms.MinecraftTest
           jar --create --file "$D/lib/realms-1.3.0.jar" --main-class realms.Main -C out-main .
           cp prepare_web.py prepare_earth.py build/
@@ -149,4 +150,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
-        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-Setup.exe dist/OpenStreetMap-Realms-dev-windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap Realms dev ${GITHUB_RUN_NUMBER}" --notes "Native x64 OpenStreetMap Carto with bundled Mapnik, PostgreSQL, PostGIS and osm2pgsql. No Docker or WSL required. Install Setup once or update in Realms. Installer unsigned."
+        run: gh release create "desktop-dev-${GITHUB_RUN_NUMBER}" dist/OpenStreetMap-Realms-Setup.exe dist/OpenStreetMap-Realms-dev-windows-x64.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "OpenStreetMap Realms dev ${GITHUB_RUN_NUMBER}" --notes "New Minecraft world type with bundled Fabric 26.2 companion, JourneyMap imagery, editable surface roads and water, and iD tracing. Choose New planet → Minecraft to save the companion and link your day map. Native x64 OpenStreetMap Carto with bundled Mapnik, PostgreSQL, PostGIS and osm2pgsql. No Docker or WSL required. Install Setup once or update in Realms. Installer unsigned."

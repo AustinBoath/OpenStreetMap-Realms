@@ -4,7 +4,7 @@
 [Setup]
 AppId=OpenStreetMapRealms
 AppName=OpenStreetMap Realms
-AppVersion=1.4.{#BuildNumber}
+AppVersion=1.5.{#BuildNumber}
 DefaultDirName={localappdata}\Programs\OpenStreetMap Realms
 DefaultGroupName=OpenStreetMap Realms
 PrivilegesRequired=lowest
