@@ -30,6 +30,7 @@ final class PlanetMeta {
         p.name = str(m, "name", p.id);
         p.websiteLogo = str(m,"websiteLogo","");
         if(p.websiteLogo.length()>200000 || !p.websiteLogo.matches("iVBORw0KGgo[A-Za-z0-9+/]*={0,2}")) p.websiteLogo="";
+        p.shoreBackup = Boolean.TRUE.equals(m.get("shoreBackup"));
         p.type = str(m, "type", p.type);
         p.engineVersion = str(m, "engineVersion", p.engineVersion);
         p.format = (int) num(m, "format", p.format);
@@ -52,6 +53,7 @@ final class PlanetMeta {
         m.put("name", name);
         if(!websiteLogo.isEmpty())m.put("websiteLogo",websiteLogo);
         m.put("type", type);
+        if(minecraft())m.put("shoreBackup",shoreBackup);
         m.put("engineVersion", engineVersion);
         m.put("format", (long) format);
         m.put("autoLogin", autoLogin);
@@ -74,7 +76,8 @@ final class PlanetMeta {
 
     private static double num(Map<String, Object> m, String k, double d) { Object o = m.get(k); return o instanceof Number ? ((Number) o).doubleValue() : d; }
 
+    boolean shoreBackup;
     boolean minecraft() { return "MINECRAFT".equals(type); }
     boolean concept() { return "concept".equals(type); }
-    boolean isOceanWorld() { return concept() || "ENDLESS_OCEAN".equals(type) || "EARTH".equals(type) || type.startsWith("RANDOM_"); }
+    boolean isOceanWorld() { return minecraft() || concept() || "ENDLESS_OCEAN".equals(type) || "EARTH".equals(type) || type.startsWith("RANDOM_"); }
 }

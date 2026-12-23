@@ -53,6 +53,9 @@ final class PlanetRuntime implements AutoCloseable {
         Path linkedDay=meta.minecraft()?BridgeUpdate.check(dir):null;
         db = new GeoDb(dir.resolve("db"));
         acc = new Accounts(db);
+        if(meta.minecraft())try{
+            MinecraftWater.upgrade(db,acc.list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id());
+        }catch(Exception failure){db.close();throw failure;}
         tiles = new CartoRenderer(db, meta, dir,()->{
             tileVersion.incrementAndGet();
             synchronized(tileWait){tileWait.notifyAll();}

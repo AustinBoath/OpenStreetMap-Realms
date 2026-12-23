@@ -42,8 +42,9 @@ final class PlanetManager {
     PlanetMeta prepareToOpen(String id) throws IOException {
         PlanetMeta m = get(id);
         if (m.format > Version.FORMAT) throw new IOException("This planet was made by a newer version of " + Version.NAME + " (planet format " + m.format + "). Update the application to open it.");
-        if (!m.engineVersion.equals(Version.ENGINE)) {
-            backup(id, "before-engine-" + Version.ENGINE);
+        if (!m.engineVersion.equals(Version.ENGINE) || (m.minecraft() && !m.shoreBackup)) {
+            backup(id, m.minecraft() && !m.shoreBackup ? "before-coastlines" : "before-engine-" + Version.ENGINE);
+            m.shoreBackup=m.minecraft();
             m.engineVersion = Version.ENGINE;
             m.save(dir(id));
         }
@@ -83,6 +84,7 @@ final class PlanetManager {
         p.name = name.trim();
         p.accessMode = "OPEN"; p.registration = "OPEN"; p.autoLogin = true;
         p.type = type;
+        p.shoreBackup=p.minecraft();
         if (p.minecraft()) p.zoom=16;
         p.id = uniqueId(slug(p.name));
         p.port = freePort();

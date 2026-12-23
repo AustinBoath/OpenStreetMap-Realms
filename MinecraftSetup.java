@@ -188,7 +188,7 @@ final class MinecraftSetup {
         test.addActionListener(e->{checking=System.currentTimeMillis();scan();refresh();});
         panel.add(status);panel.add(feedback);
         panel.add(new JLabel("3   Explore in Satellite or Hybrid. Open Edit to trace borders in iD."));
-        panel.add(new JLabel("Roads and water import once per chunk. Your later edits stay in place."));
+        panel.add(new JLabel("Unexplored chunks show as ocean. Coastlines extend as you explore."));
         JPanel buttons=new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton cancel=new JButton("Cancel");
         cancel.addActionListener(e->dialog.dispose());

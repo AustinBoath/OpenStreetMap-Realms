@@ -11,6 +11,7 @@ public class MinecraftTest {
     public static void main(String[] args)throws Exception{
         Path root=Files.createTempDirectory("minecraft-test");
         try {
+            MinecraftCoastTest.test(root.resolve("coast"));
             MinecraftScanTest.test(root.resolve("scan"));
             var pm=new PlanetManager(root);
             var meta=pm.create("Overworld","MINECRAFT","admin","1234");
@@ -50,7 +51,7 @@ public class MinecraftTest {
             try(var db=new GeoDb(pm.dir(meta.id).resolve("db"));var world=new MinecraftWorld(day,db,1)){
                 world.sync();
                 var tile=ImageIO.read(new ByteArrayInputStream(world.tile(19,262143,262144)));
-                check(tile.getRGB(255,0)==0xff117733 && tile.getRGB(251,0)==0);
+                check(tile.getRGB(255,0)==0xff117733 && tile.getRGB(251,0)==0xffaad3df);
                 Files.write(samples.resolve("0,0.bin"),new byte[256]);
                 world.sync();
                 long version=db.dataVersion.get();
@@ -59,17 +60,17 @@ public class MinecraftTest {
                 double surface=0;
                 int coast=0;
                 for(var e:map){
-                    if("coastline".equals(e.tags.get("natural")))coast++;
-                    if(!"river".equals(e.tags.get("water")))continue;
-                    check(e.nodes[0]==e.nodes[e.nodes.length-1]);
+                    check(!"water".equals(e.tags.get("natural")));
+                    if(!"coastline".equals(e.tags.get("natural")))continue;
+                    coast++;
                     double area=0;
                     for(int i=1;i<e.nodes.length;i++){
                         var p=db.get('n',e.nodes[i-1]);var q=db.get('n',e.nodes[i]);
                         area+=Math.round(p.lon/1e7/lon(1))*(Math.round(q.lat/1e7/lat(1))-Math.round(p.lat/1e7/lat(1)));
                     }
-                    surface+=Math.abs(area);
+                    surface-=area;
                 }
-                check(coast==3 && surface==47);
+                check(coast>=2 && surface==464);
                 byte[] west=new byte[256],east=new byte[256];
                 for(int i=0;i<11;i++){
                     for(int k=0;k<7;k++){

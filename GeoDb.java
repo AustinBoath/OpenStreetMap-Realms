@@ -66,6 +66,8 @@ final class GeoDb implements AutoCloseable {
     Connection conn() throws SQLException { return pool.getConnection(); }
 
     private static final String[] SCHEMA = {
+        "CREATE TABLE IF NOT EXISTS mc_coasts(way_id BIGINT PRIMARY KEY, rx INT, rz INT, shape UUID)",
+        "CREATE INDEX IF NOT EXISTS mc_region ON mc_coasts(rx,rz)",
         "CREATE TABLE IF NOT EXISTS mc_roads(edge VARCHAR PRIMARY KEY)",
         "CREATE TABLE IF NOT EXISTS mc_chunks(filename VARCHAR PRIMARY KEY,cells VARBINARY(256))",
         "CREATE TABLE IF NOT EXISTS concept_imports(cs BIGINT PRIMARY KEY, bounds VARCHAR, imported_at BIGINT, attribution VARCHAR)",
@@ -848,6 +850,8 @@ final class GeoDb implements AutoCloseable {
         private final long cs, uid, ts = now();
         private final PreparedStatement nIns, nHist, wIns, wHist, wnIns;
         private int pending;
+        private boolean atomic;
+        final Dirty dirty=new Dirty();
         long nodes, ways;
 
         private Bulk(Connection c, long uid, long cs) throws SQLException {
@@ -908,10 +912,10 @@ final class GeoDb implements AutoCloseable {
             if (pending >= 20_000) flush();
         }
 
-        private void flush() throws SQLException {
+        void flush() throws SQLException {
             // parents before children; commit in chunks so the database file stays small
             nIns.executeBatch(); nHist.executeBatch(); wIns.executeBatch(); wHist.executeBatch(); wnIns.executeBatch();
-            c.commit();
+            if(!atomic)c.commit();
             pending = 0;
         }
     }
@@ -920,6 +924,11 @@ final class GeoDb implements AutoCloseable {
 
     /** Runs loader in one bulk session and records it as a single closed changeset. Meant for planets nobody is editing yet. */
     long bulkLoad(long uid, String comment, Loader loader) throws Exception {
+        return bulkLoad(uid,comment,false,loader);
+    }
+
+    // A survey must commit its samples, replaced geometry and migration marker together.
+    long bulkLoad(long uid, String comment, boolean atomic, Loader loader) throws Exception {
         synchronized (writeLock) {
             try (Connection c = conn()) {
                 c.setAutoCommit(false);
@@ -927,6 +936,7 @@ final class GeoDb implements AutoCloseable {
                     long cs;
                     try (ResultSet rs = c.createStatement().executeQuery("SELECT COALESCE(MAX(id),0)+1 FROM changesets")) { rs.next(); cs = rs.getLong(1); }
                     Bulk b = new Bulk(c, uid, cs);
+                    b.atomic=atomic;
                     loader.run(b);
                     b.flush();
                     recomputeBoxes(c,b.importedWays);
@@ -940,9 +950,8 @@ final class GeoDb implements AutoCloseable {
                     c.commit();
                     dataVersion.set(v);
                     coastVersion.incrementAndGet();
-                    Dirty d = new Dirty();
-                    d.all = true;
-                    fire(d);
+                    if(b.dirty.rects.isEmpty())b.dirty.all=true;
+                    fire(b.dirty);
                     return cs;
                 } catch (Exception e) {
                     c.rollback();
@@ -957,8 +966,8 @@ final class GeoDb implements AutoCloseable {
     void eraseMapData() throws SQLException {
         synchronized (writeLock) {
             try (Connection c = conn(); Statement s = c.createStatement()) {
-                for (String t : new String[]{"mc_roads","mc_chunks", "concept_sources", "concept_imports", "rel_members", "way_nodes", "relations", "ways", "nodes", "node_hist", "way_hist", "rel_hist", "changesets"}) s.execute("DELETE FROM " + t);
-                s.execute("DELETE FROM meta WHERE k IN ('mc.area','mc.source')");
+                for (String t : new String[]{"mc_coasts","mc_roads","mc_chunks", "concept_sources", "concept_imports", "rel_members", "way_nodes", "relations", "ways", "nodes", "node_hist", "way_hist", "rel_hist", "changesets"}) s.execute("DELETE FROM " + t);
+                s.execute("DELETE FROM meta WHERE k IN ('mc.area','mc.source','mc.shore')");
                 for (AtomicLong n : next) n.set(0);
                 long v = dataVersion.incrementAndGet();
                 s.execute("MERGE INTO meta(k,v) KEY(k) VALUES('dataVersion','" + v + "')");

@@ -81,6 +81,7 @@ final class MinecraftWorld implements AutoCloseable {
         BufferedImage out=new BufferedImage(256,256,BufferedImage.TYPE_INT_ARGB);
         double span=WIDTH/(1<<zoom),left=x*span-WIDTH/2,top=y*span-WIDTH/2;
         Graphics2D g=out.createGraphics();
+        g.setColor(new Color(0xaad3df));g.fillRect(0,0,256,256);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         try {
             for(int i=(int)Math.floor(left/512);i*512<left+span;i++)
@@ -105,7 +106,9 @@ final class MinecraftWorld implements AutoCloseable {
 
     record Chunk(String name,int x,int z,byte[] cells){}
     private final Set<String> repaired=new HashSet<>();
+    private boolean checked;
     synchronized void sync() throws Exception {
+        if(!checked){MinecraftWater.upgrade(db,owner);checked=true;}
         if(day.equals(survey)){
             status="Saved Overworld • 1 block = 1 m";return;
         }

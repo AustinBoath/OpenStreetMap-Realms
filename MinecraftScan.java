@@ -76,6 +76,8 @@ final class MinecraftScan {
             if(!previous.isEmpty()&&!previous.equals(region.toString()))
                 throw new IOException("This realm was scanned from "+previous+". Use a separate planet for a different save.");
             long owner=new Accounts(db).list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id();
+            progress.accept("Checking Minecraft coastlines…");
+            MinecraftWater.upgrade(db,owner);
             for(Path p:files){
                 if(stop.getAsBoolean())break;
                 visited++;
@@ -144,18 +146,42 @@ final class MinecraftScan {
             }
         }
         if(fresh.isEmpty()&&repairs.isEmpty())return 0;
-        db.bulkLoad(owner,"Minecraft • Overworld survey",b->{
+        // Exploring open ocean adds samples but changes no vector tiles. Avoid a full
+        // Carto reload, changeset and cache invalidation for these batches.
+        if(repairs.isEmpty() && fresh.stream().allMatch(MinecraftWater::allWater)){
+            synchronized(db.writeLock){
+                try(var c=db.conn();var save=c.prepareStatement("INSERT INTO mc_chunks(filename,cells) VALUES(?,?)")){
+                    c.setAutoCommit(false);
+                    try{
+                        for(var ch:fresh){
+                            save.setString(1,ch.name());save.setBytes(2,ch.cells());save.addBatch();
+                        }
+                        save.executeBatch();c.commit();
+                    }catch(Exception failure){c.rollback();throw failure;}
+                }
+            }
+            return fresh.size();
+        }
+        db.bulkLoad(owner,"Minecraft • Overworld survey",true,b->{
             try(var save=b.transaction().prepareStatement("MERGE INTO mc_chunks(filename,cells) KEY(filename) VALUES(?,?)");
                 var find=b.transaction().prepareStatement("SELECT cells FROM mc_chunks WHERE filename=?")){
                 for(var chunk:fresh){
                     save.setString(1,chunk.name());save.setBytes(2,chunk.cells());save.executeUpdate();
-                    MinecraftWater.draw(b,chunk,find);
                 }
                 for(var chunk:repairs){
                     save.setString(1,chunk.name());save.setBytes(2,chunk.cells());save.executeUpdate();
                 }
+                MinecraftWater.update(b,fresh);
                 fresh.addAll(repairs);
                 MinecraftRoads.scan(b,fresh,find);
+                // Invalidate only tiles covering surveyed regions and the road lookup halo.
+                var affected=new HashSet<MinecraftWater.Point>();
+                for(var ch:fresh)affected.add(new MinecraftWater.Point(ch.x()>>5,ch.z()>>5));
+                for(var region:affected){
+                    int x=region.x()*512,z=region.z()*512;
+                    b.dirty.rect((int)Math.round(lat(z+528)*1e7),(int)Math.round(lon(x-16)*1e7),
+                                 (int)Math.round(lat(z-16)*1e7),(int)Math.round(lon(x+528)*1e7));
+                }
             }
         });
         return fresh.size();
@@ -200,8 +226,9 @@ final class MinecraftScan {
         new SwingWorker<Report,Void>(){
             protected Report doInBackground()throws Exception{
                 SwingUtilities.invokeLater(()->text.setText("Backing up your map before scanning…"));
+                boolean upgrading=!pm.get(id).shoreBackup;
                 var meta=pm.prepareToOpen(id);
-                pm.backup(id,"before-minecraft-scan");
+                if(!upgrading)pm.backup(id,"before-minecraft-scan");
                 return MinecraftScan.run(pm.dir(id),meta,plan,stop::get,msg->SwingUtilities.invokeLater(()->text.setText(msg)));
             }
             protected void done(){
