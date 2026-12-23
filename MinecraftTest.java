@@ -11,6 +11,7 @@ public class MinecraftTest {
     public static void main(String[] args)throws Exception{
         Path root=Files.createTempDirectory("minecraft-test");
         try {
+            MinecraftPlacesTest.test(root.resolve("places"));
             MinecraftCoastTest.test(root.resolve("coast"));
             MinecraftScanTest.test(root.resolve("scan"));
             var pm=new PlanetManager(root);

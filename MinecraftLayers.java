@@ -107,6 +107,7 @@ final class MinecraftLayers {
           '<p><b>1. Connect your game.</b> In the Realms launcher, choose Manage → Minecraft setup. Install the companion, then restart Minecraft Java 26.2 with Fabric, Fabric API and JourneyMap.</p>'+
           '<p><b>2. Map a save offline.</b> Choose Manage → Scan saved Minecraft world. Read all existing chunks or draw an ocean around a rectangle. The save stays untouched.</p>'+
           '<p><b>3. Try Hybrid.</b> Compare roads and rivers with your day map. Choose Edit to trace a town boundary in iD.</p>'+
+          '<p><b>4. Show your location in Minecraft.</b> Name a closed boundary and set boundary=administrative. Set admin_level to 8 for a town, 4 for a state or 2 for a country. Save to refresh the HUD.</p>'+
           '<button type="button">Check again</button> <button type="button" style="background:#173f36;color:white;border:0;border-radius:5px;padding:8px 14px">Explore map</button>';
         document.body.appendChild(guide);
         const help=document.createElement('button');

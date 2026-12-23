@@ -362,7 +362,7 @@ final class TileRenderer {
         return p;
     }
 
-    private static List<int[]> assembleRings(List<int[]> ways) {
+    static List<int[]> assembleRings(List<int[]> ways) {
         List<List<long[]>> pool = new ArrayList<>();
         for (int[] w : ways) {
             if (w.length < 4) continue;

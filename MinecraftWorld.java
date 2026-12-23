@@ -107,12 +107,18 @@ final class MinecraftWorld implements AutoCloseable {
     record Chunk(String name,int x,int z,byte[] cells){}
     private final Set<String> repaired=new HashSet<>();
     private boolean checked;
+    private long placesVersion=-1;
     synchronized void sync() throws Exception {
         if(!checked){MinecraftWater.upgrade(db,owner);checked=true;}
         if(day.equals(survey)){
             status="Saved Overworld • 1 block = 1 m";return;
         }
         if(!Files.isDirectory(day)){status="JourneyMap day folder offline";return;}
+        long version=db.dataVersion.get();
+        if(version!=placesVersion || !Files.isRegularFile(samples.resolve(realms.LocationIndex.FILE))){
+            try{MinecraftPlaces.publish(db,samples);placesVersion=version;}
+            catch(Exception e){System.err.println("Minecraft location export: "+e);}
+        }
         if(!Files.isDirectory(samples)){status="Imagery only • visit chunks with the bridge";return;}
         if(done.isEmpty())try(var c=db.conn();var s=c.createStatement();var rows=s.executeQuery("SELECT filename FROM mc_chunks")){
             while(rows.next())done.add(rows.getString(1));

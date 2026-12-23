@@ -28,8 +28,8 @@ final class ReleaseNotes {
         card.setBackground(cream);
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
-            +"<h1>Minecraft coastlines</h1>"
-            +"Minecraft planets now start with open ocean. Surveyed land appears as islands and continents.</body></html>");
+            +"<h1>Your location in Minecraft</h1>"
+            +"See your town, state and country in the top left of the Overworld as you cross borders.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);
@@ -37,12 +37,12 @@ final class ReleaseNotes {
         card.add(heading,BorderLayout.NORTH);
         JLabel changes=new JLabel("""
             <html><body style='width:360px'>
-            <b>Open an existing planet</b><br>
-            Realms backs up your map and rebuilds the shoreline from saved chunks once. To update without starting Minecraft, select the planet and choose Manage → Update Minecraft map.
-            <br><br><b>Explore beyond the edge</b><br>
-            Straight edges mark the limit of surveyed land. Visit more chunks with the bridge or scan your save to reveal the coast.
-            <br><br><b>Smaller OSM exports</b><br>
-            Shared coastlines replace per-chunk water polygons. Inland water and islands keep their block outlines.
+            <b>Update the bridge</b><br>
+            Open your linked Minecraft planet. Realms installs Bridge 1.4.0. Relaunch Minecraft with Fabric, enter the Overworld and choose Check again.
+            <br><br><b>Map your borders</b><br>
+            In Edit, draw a closed boundary, give it a name and set boundary=administrative. Use admin_level=8 for towns, 4 for states and 2 for countries.
+            <br><br><b>Walk across a border</b><br>
+            The label changes as you travel. Unmapped areas stay blank. Your last saved boundaries work with Realms closed.
             </body></html>
             """);
         changes.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,14));

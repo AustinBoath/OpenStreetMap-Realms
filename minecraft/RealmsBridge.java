@@ -1,6 +1,9 @@
 package realms.bridge;
 
 import java.nio.file.*;
+import realms.LocationIndex;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
+import net.minecraft.resources.Identifier;
 import java.util.concurrent.*;
 import journeymap.client.io.FileHandler;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -21,7 +24,52 @@ public final class RealmsBridge implements ClientModInitializer {
     private Path folder;
     private int ticks;
 
+    private volatile LocationIndex places=new LocationIndex();
+    private volatile long session;
+    private String location="";
+    private int lastX,lastZ;
+    private LocationIndex displayed;
+
+    private void clearLocation(){
+        session++;
+        places=new LocationIndex();
+        displayed=null;
+        location="";
+    }
+
+    // Accessed only by the single I/O worker.
+    private long loadedSession=-1;
+    private java.nio.file.attribute.FileTime loadedTime;
+
+    private void reload(Path dir,long token){
+        try{
+            Path file=dir.resolve(LocationIndex.FILE);
+            var stamp=Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)?Files.getLastModifiedTime(file):null;
+            if(token==loadedSession && java.util.Objects.equals(stamp,loadedTime))return;
+            var index=LocationIndex.read(file);
+            loadedTime=stamp;loadedSession=token;
+            Minecraft.getInstance().execute(()->{if(session==token)places=index;});
+        }catch(java.io.IOException e){System.err.println("Realms locations: "+e);}
+    }
+
     public void onInitializeClient() {
+        HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
+            Identifier.fromNamespaceAndPath("realms_bridge","location"),(gui,delta)->{
+                var client=Minecraft.getInstance();
+                if(location.isEmpty() || client.player==null || client.level==null ||
+                    !client.level.dimension().equals(Level.OVERWORLD))return;
+                var pose=gui.pose();
+                pose.pushMatrix();
+                try{
+                    float scale=.8f;
+                    pose.scale(scale,scale);
+                    int width=(int)((gui.guiWidth()-12)/scale);
+                    String text=location;
+                    if(client.font.width(text)>width)
+                        text=client.font.plainSubstrByWidth(text,Math.max(0,width-client.font.width("…")))+"…";
+                    gui.text(client.font,text,7,7,0xffffffff,true);
+                }finally{pose.popMatrix();}
+            });
         ClientChunkEvents.CHUNK_LOAD.register((level,chunk) -> {
             if (level.dimension().equals(Level.OVERWORLD))
                 queue.offer(((long)chunk.getPos().x()<<32) | (chunk.getPos().z()&0xffffffffL));
@@ -30,28 +78,37 @@ public final class RealmsBridge implements ClientModInitializer {
             try { tick(client); }
             catch (RuntimeException | LinkageError e) {
                 System.err.println("Realms bridge paused: "+e);
-                folder=null;
+                clearLocation();folder=null;
                 ticks=1;
             }
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler,client) -> {
-            queue.clear(); folder=null; ticks=0;
+            clearLocation();queue.clear(); folder=null; ticks=0;
         });
     }
 
     private void tick(Minecraft client) {
         var level=client.level;
         if(level==null || !level.dimension().equals(Level.OVERWORLD)) {
+            if(folder!=null)clearLocation();
             folder=null; queue.clear(); ticks=0; return;
         }
         if(ticks++%60==0) {
             var world=FileHandler.getJMWorldDir(client);
-            if(world==null) { folder=null; return; }
-            folder=FileHandler.getDimPath(world,level.dimension()).resolve("realms-water");
-            Path current=folder;
-            writer.execute(()->heartbeat(current));
+            if(world==null) { clearLocation();folder=null; return; }
+            Path current=FileHandler.getDimPath(world,level.dimension()).resolve("realms-water");
+            if(!current.equals(folder)){clearLocation();folder=current;}
+            long token=session;
+            writer.execute(()->{heartbeat(current);reload(current,token);});
         }
         if(folder==null) return;
+        if(client.player!=null){
+            int x=client.player.getBlockX(),z=client.player.getBlockZ();
+            if(displayed!=places || x!=lastX || z!=lastZ){
+                lastX=x;lastZ=z;displayed=places;
+                location=displayed.label(x+.5,z+.5);
+            }
+        }
         for(int n=0;n<4 && !queue.isEmpty();n++) {
             long key=queue.remove();
             int cx=(int)(key>>32), cz=(int)key;

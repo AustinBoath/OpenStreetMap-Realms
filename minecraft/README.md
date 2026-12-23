@@ -2,13 +2,19 @@
 
 1. Use Minecraft Java 26.2, Java 25, Fabric Loader, Fabric API and JourneyMap. The companion was compiled against Loader 0.19.2, Fabric API 0.161.2+26.2 and JourneyMap 6.0.12. No Web Map server is required.
 2. Choose New planet → Minecraft. Check the game folder, then click Install / update companion. For custom instances, select the folder containing mods. Restart Minecraft, enter the Overworld and give JourneyMap time to save. Follow multiplayer server rules.
-3. Choose a detected world and click Test connection. A fresh signal should arrive within seconds. Select Link this world. The first time you view the map, a setup guide appears. Reopen it from the map or use Manage → Minecraft setup in the launcher to update the mod. Linked planets check for bridge 1.3.0 before starting the map server. Realms installs the bundled bridge if missing and backs up an outdated JAR in mods as a .bak before replacing it. If Minecraft locks the JAR, fully close the game and choose Check again. After installation, relaunch Minecraft with Fabric, enter this Overworld and select Check again. The first launch after an automatic update requires a fresh signal from the updated bridge. Subsequent launches with the current mod can use saved imagery offline.
+3. Choose a detected world and click Test connection. A fresh signal should arrive within seconds. Select Link this world. The first time you view the map, a setup guide appears. Reopen it from the map or use Manage → Minecraft setup in the launcher to update the mod. Linked planets check for bridge 1.4.0 before starting the map server. Realms installs the bundled bridge if missing and backs up an outdated JAR in mods as a .bak before replacing it. If Minecraft locks the JAR, fully close the game and choose Check again. After installation, relaunch Minecraft with Fabric, enter this Overworld and select Check again. The first launch after an automatic update requires a fresh signal from the updated bridge. Subsequent launches with the current mod can use saved imagery offline.
 
 Only the Realms companion is updated. Realms leaves Minecraft, Fabric, JourneyMap and other mods untouched. Resolve duplicate bridges or a newer unsupported version manually. Keep linked worlds under the instance’s journeymap/data directory. Saved-world-only planets without a JourneyMap link skip the bridge check.
 
 If detection misses your world, browse to journeymap/data/sp or mp, then the world, overworld or DIM0, and day. A saved day map works offline. The mod writes a small local signal every 60 client ticks to realms-water/bridge.live. It expires after 15 seconds. No network port is opened by the mod. Keep the linked folder in place.
 
 4. Switch between Carto, Satellite and Hybrid in the layer control. Hybrid blends Carto over imagery. In Edit, use the same three choices in iD’s Backgrounds panel or toolbar. Draw a closed line, set boundary=administrative, admin_level=4 for a state or 8 for a town, and name it. Save to this local realm.
+
+## Location HUD · Bridge 1.4.0
+
+The upper-left HUD uses Minecraft’s font at 80% scale. Enter a linked Overworld and open its planet in Realms to sync. After saving edits, allow about 15 seconds. The bridge reads a world-specific copy of named boundaries in realms-water/places-v1.bin. It works offline after syncing. No player positions are sent to Realms.
+
+Use named closed administrative ways or boundary/multipolygon relations with admin_level=8 (town), 4 (state) or 2 (country). Named place areas also work. The most local matching area wins within each tier. Missing levels are omitted. If no town contains the player, a nearby place marker can supply a name within 1,024 blocks for cities, 512 for towns, 256 for villages or 128 for hamlets. A mapped town outline takes precedence over a same-name marker. A marker is an approximation. Use boundaries for precise transitions.
 
 ## Scan a Java save without visiting chunks
 

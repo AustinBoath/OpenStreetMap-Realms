@@ -27,7 +27,7 @@ final class BridgeUpdateTest {
         Path mods=game.resolve("mods"),jar=mods.resolve(MinecraftWorld.MOD);
         Path renamed=mods.resolve("download (2).jar");
         Files.move(jar,renamed);
-        fixture(renamed,"1.2.0");
+        fixture(renamed,"1.3.0");
         byte[] old=Files.readAllBytes(renamed);
         Files.writeString(signal,"realms-26.2-v1");
         expectPause(meta,planet,true);

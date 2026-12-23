@@ -10,7 +10,7 @@ import static realms.MinecraftWorld.MOD;
 
 /** Check the linked instance before opening any database or binding the planet's port. */
 final class BridgeUpdate {
-    static final String VERSION="1.3.0", SIGNAL="realms-26.2-v1/"+VERSION;
+    static final String VERSION="1.4.0", SIGNAL="realms-26.2-v1/"+VERSION;
     static class Pause extends IOException {
         final boolean retry;
         Pause(String message,boolean retry){super(message);this.retry=retry;}

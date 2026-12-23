@@ -21,7 +21,7 @@ classpath=[
     fetch('jm.jar','https://cdn.modrinth.com/data/lfHFW1mp/versions/y8iq0Nus/journeymap-fabric-26.2-6.0.12.jar','2c93530f4806a1dcec1be5725c59e2865f44fdbc021543c157dfd260d0f48fb1')]
 with zipfile.ZipFile(api) as z:
     for name in z.namelist():
-        if name.endswith('.jar') and any(k in name for k in ('api-base','networking-api','lifecycle-events')):
+        if name.endswith('.jar') and any(k in name for k in ('api-base','networking-api','lifecycle-events','fabric-rendering-v1')):
             target=deps/Path(name).name
             target.write_bytes(z.read(name))
             classpath.append(target)
@@ -35,7 +35,7 @@ for lib in v['libraries']:
         classpath.append(fetch(Path(item['path']).name,item['url'],item['sha1']))
 with tempfile.TemporaryDirectory() as dest:
     subprocess.run(['java','-jar',str(ecj),'-21','-proc:none','-cp',os.pathsep.join(map(str,classpath)),
-                    '-d',dest,str(here/'RealmsBridge.java')],check=True)
+                    '-d',dest,str(here/'RealmsBridge.java'),str(here.parent/'LocationIndex.java')],check=True)
     with zipfile.ZipFile(here/'Realms-Bridge-26.2.jar','w') as z:
         for path,name in [(here/'fabric.mod.json','fabric.mod.json')]+[(p,p.relative_to(dest).as_posix()) for p in sorted(Path(dest).rglob('*.class'))]:
             z.writestr(zipfile.ZipInfo(name,(2026,1,1,0,0,0)),path.read_bytes(),zipfile.ZIP_DEFLATED)
