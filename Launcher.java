@@ -79,6 +79,15 @@ final class Launcher extends JFrame {
         tb.addSeparator();
         JButton more = button("Manage \u25BE",pine,cream);
         JPopupMenu pop = new JPopupMenu();
+        item(pop, "Update Minecraft map…", () -> {
+            PlanetMeta selected=sel();
+            if(selected==null)return;
+            if(!selected.minecraft()){JOptionPane.showMessageDialog(this,"Choose a Minecraft planet first.");return;}
+            if(running.containsKey(selected.id)){
+                JOptionPane.showMessageDialog(this,"This map is already up to date.");return;
+            }
+            MinecraftUpgrade.show(this,pm,selected,this::refresh,null);
+        });
         item(pop, "Scan saved Minecraft world…", () -> {
             PlanetMeta selected=sel();
             if(selected==null)return;
@@ -435,6 +444,10 @@ final class Launcher extends JFrame {
         if (m == null) return;
         if (running.containsKey(m.id)) { if (openBrowser) browse(""); return; }
         if (m.format > Version.FORMAT) { error("This planet was made by a newer version of " + Version.NAME + " (format " + m.format + "). Update the application to open it.", null); return; }
+        if(m.minecraft() && !m.shoreBackup){
+            MinecraftUpgrade.show(this,pm,m,this::refresh,()->start(openBrowser));
+            return;
+        }
         busy("Opening \"" + m.name + "\"...", () -> {
             try {
                 PlanetMeta meta = pm.prepareToOpen(m.id);      // automatic backup first if the engine version changed

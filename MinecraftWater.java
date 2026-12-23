@@ -29,6 +29,10 @@ final class MinecraftWater {
     }
 
     static void upgrade(GeoDb db,long owner)throws Exception{
+        upgrade(db,owner,s->{});
+    }
+
+    static void upgrade(GeoDb db,long owner,java.util.function.Consumer<MinecraftUpgrade.Step> progress)throws Exception{
         synchronized(db.writeLock){
             if("1".equals(db.getMeta("mc.shore","")))return;
             db.bulkLoad(owner,"Minecraft • coastline upgrade",true,b->{
@@ -43,6 +47,7 @@ final class MinecraftWater {
                 }
                 if(!regions.isEmpty()){
                     // Only the two historical importers own disposable water features.
+                    progress.accept(new MinecraftUpgrade.Step("Finding old water features…",0,0));
                     var old=new ArrayList<Long>();
                     try(var s=c.createStatement();var rows=s.executeQuery("""
                         SELECT w.id,w.tags,cs.tags FROM ways w JOIN changesets cs ON cs.id=w.changeset
@@ -57,8 +62,15 @@ final class MinecraftWater {
                                "Minecraft • JourneyMap surface survey".equals(comment))old.add(rows.getLong(1));
                         }
                     }
+                    progress.accept(new MinecraftUpgrade.Step("Removing old water polygons…",0,0));
                     remove(c,old);
-                    for(var region:regions)new MinecraftWater(b,region).draw();
+                    int index=0;
+                    for(var region:regions){
+                        progress.accept(new MinecraftUpgrade.Step("Drawing coastlines • Region "+(index+1)+" of "+regions.size(),index,regions.size()));
+                        new MinecraftWater(b,region).draw();
+                        index++;
+                    }
+                    progress.accept(new MinecraftUpgrade.Step("Saving coastlines…",index,index));
                 }
                 try(var s=c.createStatement()){s.executeUpdate("MERGE INTO meta(k,v) KEY(k) VALUES('mc.shore','1')");}
             });

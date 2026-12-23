@@ -38,7 +38,7 @@ final class ReleaseNotes {
         JLabel changes=new JLabel("""
             <html><body style='width:360px'>
             <b>Open an existing planet</b><br>
-            Realms backs up your map and rebuilds the shoreline from saved chunks once. Large maps may take a while. Your Minecraft save stays untouched.
+            Realms backs up your map and rebuilds the shoreline from saved chunks once. To update without starting Minecraft, select the planet and choose Manage → Update Minecraft map.
             <br><br><b>Explore beyond the edge</b><br>
             Straight edges mark the limit of surveyed land. Visit more chunks with the bridge or scan your save to reveal the coast.
             <br><br><b>Smaller OSM exports</b><br>

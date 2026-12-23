@@ -33,7 +33,11 @@ final class MinecraftCoastTest {
                 b.way(new long[]{a,d},new int[]{100,0,200,100},Map.of("source","Minecraft","natural","water","name","Manual"));
             });
         }
-        pm.prepareToOpen(meta.id);pm.prepareToOpen(meta.id);
+        var steps=new ArrayList<MinecraftUpgrade.Step>();
+        check(MinecraftUpgrade.run(pm,meta.id,steps::add));
+        check(steps.getFirst().message().contains("Backing up"));
+        check(steps.stream().anyMatch(s->s.total()==1 && s.done()==1));
+        check(!MinecraftUpgrade.run(pm,meta.id,steps::add));
         check(pm.backups(meta.id).size()==1);
         try(var db=new GeoDb(dir.resolve("db"))){
             MinecraftWater.upgrade(db,1);

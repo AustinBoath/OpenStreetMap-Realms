@@ -77,7 +77,7 @@ final class MinecraftScan {
                 throw new IOException("This realm was scanned from "+previous+". Use a separate planet for a different save.");
             long owner=new Accounts(db).list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id();
             progress.accept("Checking Minecraft coastlines…");
-            MinecraftWater.upgrade(db,owner);
+            MinecraftWater.upgrade(db,owner,s->progress.accept(s.message()));
             for(Path p:files){
                 if(stop.getAsBoolean())break;
                 visited++;
