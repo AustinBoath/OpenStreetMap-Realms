@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>/*CSS*/
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,Arial,sans-serif;color:#193640;background:#fafbf8;display:flex;height:100dvh}aside{width:320px;display:flex;flex-direction:column;flex:none;background:white}header,footer{padding:19px}header{background:#103c40;color:white}h1{font-size:25px;line-height:1.14;letter-spacing:-.9px;margin:14px 0 8px}small{font-size:10px;letter-spacing:1.5px;font-weight:750;color:#8fe1c0}#map{flex:1;background:#ebe9de}#list{overflow:auto;flex:1;padding:0 12px}button,select,label{cursor:pointer;font:inherit;border:1px solid #d6deda;background:white;border-radius:8px;padding:10px;color:inherit;font-weight:600}button:hover,label:hover,.active{background:#ebf5f0}#list button{display:flex;align-items:center;gap:11px;text-align:left;width:100%;border:0;border-bottom:1px solid #edf0ed;padding:11px 8px}i{font-size:11px;border-radius:50%;background:var(--ink);color:white;width:25px;height:25px;display:grid;place-items:center;font-style:normal;font-weight:bold;flex:none}em{display:block;font:12px system-ui,Arial,sans-serif;color:#547174;margin-top:3px}nav{padding:14px 18px;display:flex;align-items:center;justify-content:space-between}footer{border-top:1px solid #dde4df;display:flex;gap:8px;flex-wrap:wrap}#save{background:#126252;color:white}#bar{position:absolute;top:14px;left:14px;z-index:500;max-width:calc(100% - 80px);font:13px system-ui,Arial,sans-serif}#bar select{height:42px;line-height:20px;padding:6px 12px;max-width:100%;box-shadow:0 2px 12px #0002}#msg{background:#fff;padding:6px;border-radius:6px;max-width:290px}#credit{font-size:11px;color:#536669;line-height:1.35;max-height:64px;overflow:auto;width:100%}.road{background:none;border:none;box-shadow:none;color:#536365;text-shadow:0 0 3px white,0 0 4px white;font-size:11px;font-weight:bold}.leaflet-popup-content{font:14px/1.45 system-ui,Arial,sans-serif}.leaflet-popup-content b{font-size:16px}.pin i{border:2px solid white;box-shadow:0 1px 6px #0005}.leaflet-container a{color:#146457}#stats{font-size:12px;color:#c0ddd9}input{accent-color:#13735d}
+@media(max-width:720px){body{flex-direction:column-reverse}aside{width:100%;height:44%}header,nav,footer{padding:7px 12px}h1{font-size:19px;margin:0}small{display:none}footer{gap:4px}footer>*{padding:6px}#credit{max-height:33px;padding:0}#list button{padding:6px}}
+#pick{background:white;border-radius:8px;box-shadow:0 2px 12px #0002;position:relative;padding:12px;color:#183941;font-weight:bold}#pick:focus-within{outline:2px solid teal}#pick select{position:absolute;inset:0;width:100%;opacity:0}#caption:after{content:"　▾"}</style><aside><header><small>◈　OPENSTREETMAP REALMS</small><h1></h1><div id="stats"></div></header><nav><span><input id="show" type="checkbox" checked> Show proposal</span><button id="fit">Fit all ↗</button></nav><section id="list"></section><footer><button id="save">Save .osm ↓</button><label>Open .osm<input type="file" id="file" hidden accept=".osm,.xml"></label><div id="credit"></div></footer></aside>
+<div id="map"><div id="bar"><div id="pick"><span id="caption"></span><select aria-label="Base map" id="base"><option value="local">Offline · Streets</option><option value="sat">Offline · Satellite</option><option value="live">Online · OpenStreetMap</option><option value="esri">Online · World Imagery</option></select></div><div id="msg" hidden role="status"></div></div></div>
+<script>/*JS*/
+</script><script>
+'use strict';
+const data=/*DATA*/, $=id=>document.getElementById(id), el=(tag,text)=>{let x=document.createElement(tag);x.textContent=text;return x};
+const map=L.map('map',{preferCanvas:true,fadeAnimation:false,zoomControl:false,minZoom:2,maxZoom:21,zoomSnap:.25,attributionControl:false});
+L.control.zoom({position:'topright'}).addTo(map);L.control.scale({imperial:false}).addTo(map);
+L.DomEvent.disableClickPropagation($('bar'));L.DomEvent.disableScrollPropagation($('bar'));
+map.createPane('plan');map.getPane('plan').style.zIndex=440;
+const renderer=L.canvas({pane:'plan'}),base=$('base'),show=$('show');
+let xml,group,extent,background,serial=0,live,active;
+function parse(s){
+ if(/<!DOCTYPE|<!ENTITY/i.test(s))throw Error('Unsafe XML');
+ let doc=new DOMParser().parseFromString(s,'application/xml'),n=new Map(),f=[];
+ if(doc.documentElement.nodeName!=='osm')throw Error('Choose an OSM XML map.');
+ for(let x of doc.querySelectorAll('osm>node,osm>way')){
+ let t=Object.create(null);for(let c of x.children)if(c.tagName==='tag')t[c.getAttribute('k')]=c.getAttribute('v');
+ if(x.tagName==='node'){
+ let p=['lat','lon'].map(k=>Number(x.getAttribute(k)??NaN));if(!(Math.abs(p[0])<=85.052&&Math.abs(p[1])<=180))throw Error('Bad coordinates');
+ n.set(x.id,p);if(Object.keys(t).length)f.push({p:[p],t})
+ }else{let p=Array.from(x.getElementsByTagName('nd'),a=>a.getAttribute('ref'));f.push({refs:p,t})}}
+ for(let a of f)if(a.refs){a.p=a.refs.map(k=>n.get(k));if(a.p.length<2||a.p.includes(undefined))throw Error('Incomplete way')}
+ if(!f.length)for(let p of n.values())f.push({p:[p],t:{}});
+ if(!f.length)throw Error('No nodes or ways');return f
+}
+function streets(fs){
+ let g=L.layerGroup(),labels=[],seen=new Set();
+ for(let {p,t} of fs){
+ if(p.length<2)continue;
+ let h=t.highway,water=t.natural==='water',park=t.leisure||['grass','forest','recreation_ground'].includes(t.landuse);
+ let fill=water?'#aad6df':park?'#b9dbb2':t.building?'#d4cfc1':t.natural==='beach'?'#f6dfa3':null;
+ if(fill&&String(p[0])===String(p.at(-1)))L.polygon(p,{color:fill,weight:1,fillOpacity:1,interactive:false}).addTo(g);
+ else if(h||t.railway||t.waterway||t.natural==='coastline'||t.man_made==='pier'){
+ let minor=/path|footway|track|cycleway|service|steps/.test(h),weight=h?(minor?1.5:6):2;
+ if(h&&!minor)L.polyline(p,{weight:8,color:'#c9c6b9',interactive:false}).addTo(g);
+ L.polyline(p,{weight,color:h?(minor?'#b8ae9c':/primary|secondary|trunk/.test(h)?'#ffdb92':'#fff'):t.railway?'#a29b92':'#75b5c4',interactive:false}).addTo(g);
+ if(h&&t.name&&!minor&&!seen.has(t.name)&&map.distance(p[0],p.at(-1))>145){
+ let m=L.polyline(p).getBounds().getCenter(),q=map.project(m,16);
+ if(labels.every(a=>Math.abs(a.x-q.x)>130||Math.abs(a.y-q.y)>44)){
+ seen.add(t.name);labels.push(q);L.tooltip({className:'road',direction:'center',permanent:true,interactive:false}).setLatLng(m).setContent(el('span',t.name)).addTo(g)}}}}
+ return g
+}
+function note(s=''){$('msg').hidden=!s;$('msg').textContent=s}
+const local=data.context?streets(parse(data.context)):L.layerGroup();
+if(!data.images.length)base.options[1].disabled=true;
+if(!data.context)base.options[0].text='Offline · Proposal only';
+const sat=L.layerGroup(data.images.map(([b,url])=>L.imageOverlay(url,b)));
+function display(g,c){if(background)map.removeLayer(background);background=g.addTo(map);$('credit').textContent=c}
+async function change(){
+ const id=++serial;note();$('caption').textContent=base.selectedOptions[0].text;
+ try{
+ if(base.value==='local')display(local,data.source);
+ if(base.value==='sat')display(sat,data.credit);
+ if(base.value==='esri'){
+ let tiles=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:21});
+ note('Loading World Imagery…');
+ let loaded=false;
+ tiles.on('tileload',()=>{if(id===serial){loaded=true;note()}});
+ tiles.on('tileerror',()=>{if(id===serial)note('Some imagery unavailable. Switch to an offline layer if needed.')});
+ tiles.once('load',()=>setTimeout(()=>{if(id===serial&&!loaded)fallback()},0));
+ setTimeout(()=>{if(id===serial&&!loaded)fallback()},30000);
+ display(L.layerGroup([...(data.images.length?[L.layerGroup(data.images.map(([b,url])=>L.imageOverlay(url,b,{pane:'tilePane',zIndex:0})))]:[]),tiles]),'Esri World Imagery · Esri, Maxar, Earthstar Geographics and the GIS User Community')}
+ if(base.value==='live'){
+ display(local,data.source);
+ let b=map.getBounds(),box=b.toBBoxString();
+ if((b.getEast()-b.getWest())*(b.getNorth()-b.getSouth())>.003){base.value='local';change();note('Zoom in to a neighbourhood before requesting OSM.');return}
+ note('Loading a street snapshot for this view…');
+ let r=await fetch('https://api.openstreetmap.org/api/0.6/map?bbox='+box,{signal:AbortSignal.timeout(25000),credentials:'omit'});
+ if(!r.ok)throw Error();let s=await r.text();if(id!==serial)return;
+ live=streets(parse(s));display(live,'© OpenStreetMap contributors · openstreetmap.org/copyright · ODbL · Current extent only. Reselect to refresh.');note()}
+ }catch(e){if(id===serial)fallback()}}
+function fallback(){base.value=base.value==='esri'&&data.images.length?'sat':'local';change();note('Online layer unavailable. Showing the offline map.')}
+base.onchange=change;
+function fit(){map.fitBounds(extent,{padding:[45,60],maxZoom:17,animate:false})}
+function draw(s,title){
+ const fs=parse(s).sort((a,b)=>(a.p.length===1)-(b.p.length===1));
+ if(group)map.removeLayer(group);map.closePopup();group=L.featureGroup();xml=s;show.checked=true;
+ document.title=document.querySelector('h1').textContent=title;$('list').replaceChildren();
+ let total=0,count=0;
+ fs.forEach(({p,t},i)=>{
+ let point=p.length===1,area=!point&&String(p[0])===String(p.at(-1))&&(!t.highway||t.area==='yes');
+ let kind=t.proposed||t.highway||t.amenity||t.leisure||t.building||(point?'point':'way'),name=t.name||kind+' '+(i+1);
+ let color=point?'#153b47':({cycleway:'#006eac',path:'#008065',pedestrian:'#c35016',footway:'#854baa'})[kind]||'#b83364';
+ let len=p.slice(1).reduce((v,a,j)=>v+map.distance(a,p[j]),0);
+ if(!area&&!point){total+=len;count++}
+ let sub=kind.replaceAll('_',' ')+(len?' · '+Math.round(len)+' m'+(area?' perimeter':''):'');
+ let badge=el('i',String(i+1).padStart(2,'0'));badge.style.background=color;
+ let row=el('button',''),title=el('span',name);title.append(el('em',sub));row.append(badge,title);$('list').append(row);
+ let layer;
+ if(point)layer=L.marker(p[0],{icon:L.divIcon({html:badge.cloneNode(true),className:'pin',iconSize:[25,25]})});
+ else{
+ L.polyline(p,{renderer,weight:9,color:'white',opacity:.9,interactive:false}).addTo(group);
+ layer=(area?L.polygon:L.polyline)(p,{renderer,color,weight:5,fillOpacity:.3})}
+ layer.addTo(group);
+ const info=el('div','');info.append(el('b',name),el('em',sub),el('p',t.description||t.note||''));
+ let details=el('details','');details.append(el('summary','OSM tags'));for(let [k,v] of Object.entries(t))details.append(el('div',k+' = '+v));info.append(details);
+ function select(at){if(active)active.classList.remove('active');active=row;row.classList.add('active');L.popup({maxWidth:245,maxHeight:200}).setLatLng(at).setContent(info).openOn(map)}
+ layer.on('click',e=>select(e.latlng));row.onclick=()=>{show.checked=true;show.onchange();if(point)map.setView(p[0],18,{animate:false});else map.fitBounds(layer.getBounds(),{padding:[60,80],maxZoom:18,animate:false});select(point?p[0]:layer.getCenter())}
+ });
+ $('stats').textContent=fs.length+' features  ·  '+(total/1000).toFixed(2)+' km of routes  ·  OSM XML';
+ group.addTo(map);extent=group.getBounds();fit()
+}
+show.onchange=()=>{if(show.checked)group.addTo(map);else{map.removeLayer(group);map.closePopup()}};
+$('fit').onclick=()=>{map.closePopup();fit()};
+$('save').onclick=()=>{let a=el('a','');a.href=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));a.download=document.title.replace(/[^a-z0-9_-]+/gi,'-')+'.osm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>20000000)throw Error('Use a smaller extract (20 MB limit).');let s=await f.text();parse(s);base.value='local';change();draw(s,f.name.replace(/\.osm$/i,''))}catch(err){note(err.message)}e.target.value=''};
+draw(data.xml,data.title);change();
+</script></html>
