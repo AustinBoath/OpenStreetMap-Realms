@@ -56,8 +56,9 @@ final class MinecraftScanTest {
         try(var db=new GeoDb(planet.resolve("db"))){
             check(Bounds.load(db).equals(box));
             var roads=db.map(-.001,-.001,.001,.001).stream().filter(e->"paved".equals(e.tags.get("surface"))).toList();
-            check(roads.size()==2);
-            check(Arrays.stream(roads.get(0).nodes).anyMatch(i->Arrays.stream(roads.get(1).nodes).anyMatch(j->i==j)));
+            // One continuous centreline crosses the two saved regions without a seam.
+            check(roads.size()==1 && roads.getFirst().nodes.length==2);
+            check(db.get('n',roads.getFirst().nodes[0]).lon<0&&db.get('n',roads.getFirst().nodes[1]).lon>0);
             var world=new MinecraftWorld(planet.resolve("survey"),db,1);
             world.survey=world.day;
             byte[] tile=new Bounds(0,0,16,16).ocean(world.tile(19,262144,262144),19,262144,262144);

@@ -157,6 +157,13 @@ final class MinecraftAnvil {
                     if(air(name))continue;
                     String biome=biomes==null?"":biomes.get((y/4)*16+(i/64)*4+(i%16)/4);
                     cells[i]=classify(name,biome);
+                    if(cells[i]==5||cells[i]==6){
+                        for(int below=y-1;below>=0;below--){
+                            String under=blocks.get(below*256+i);
+                            if(under.equals("water")){cells[i]=10;break;}
+                            if(!air(under)&&!under.endsWith("slab")&&!under.contains("deepslate"))break;
+                        }
+                    }
                     rgb[i]=0xff000000|colour(name,cells[i]);
                     missing--;break;
                 }
@@ -170,13 +177,15 @@ final class MinecraftAnvil {
         return (byte)switch(name){
             case "water","bubble_column","kelp","kelp_plant","seagrass","tall_seagrass"->biome.endsWith("ocean")?3:biome.endsWith("river")?2:1;
             case "dirt_path"->4;
+            case "sand","red_sand"->biome.endsWith("beach")?7:0;
+            case "rail","powered_rail","detector_rail","activator_rail"->9;
             case "deepslate","cobbled_deepslate","cobbled_deepslate_slab","polished_deepslate_slab","deepslate_tile_slab","deepslate_brick_slab"->5;
             case "white_concrete","white_wool","diorite","polished_diorite","quartz_block"->6;
-            default->0;
+            default->name.endsWith("_planks")||name.endsWith("_stairs")||name.equals("bricks")||name.equals("brick_slab")?8:0;
         };
     }
     private static int colour(String name,int cell){
-        if(cell!=0)return switch(cell){case 1,2->0x498fd1;case 3->0x3278bf;case 4->0xc5a471;case 5->0x434551;default->0xf8f6ec;};
+        if(cell!=0)return switch(cell){case 1,2->0x498fd1;case 3->0x3278bf;case 4->0xc5a471;case 5,10->0x434551;case 7->0xe5d69c;case 8->0xb78959;case 9->0x736857;default->0xf8f6ec;};
         if(name.contains("leaves"))return 0x42773d;
         if(name.contains("snow")||name.contains("ice"))return 0xe6f5fe;
         if(name.contains("sand"))return 0xe5d69c;

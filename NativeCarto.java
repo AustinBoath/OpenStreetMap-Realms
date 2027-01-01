@@ -53,8 +53,9 @@ final class NativeCarto implements AutoCloseable {
         Process p=command(exe,args).redirectOutput(ProcessBuilder.Redirect.appendTo(log)).start();
         p.getOutputStream().close();
         try{
-            if(!p.waitFor(exe.endsWith("osm2pgsql")?1200:120,TimeUnit.SECONDS))
-                throw new IOException(exe+" timed out");
+            long timeout=exe.endsWith("osm2pgsql")?1200:exe.endsWith("psql")?600:120;
+            if(!p.waitFor(timeout,TimeUnit.SECONDS))
+                throw new IOException(exe+" timed out after "+timeout+" seconds. Check carto.log for the last completed stage.");
             if(p.exitValue()!=0)throw new IOException(exe+" failed ("+p.exitValue()+"). See carto.log.");
         }finally{if(p.isAlive())p.destroyForcibly();}
     }
@@ -98,8 +99,10 @@ final class NativeCarto implements AutoCloseable {
                 "--tag-transform-script","openstreetmap-carto.lua","-C","128","-d","gis",
                 "-H","127.0.0.1","-P",connection.get("PGPORT"),"-U","realms",xml.toString());
         }finally{Files.deleteIfExists(xml);}
-        sql("TRUNCATE water_polygons");
+        if(!ocean)sql("TRUNCATE water_polygons");
         if(ocean)sql("""
+            BEGIN;
+            TRUNCATE water_polygons;
             WITH edges AS (
                 SELECT way FROM planet_osm_line WHERE "natural"='coastline'
                 UNION ALL SELECT ST_Boundary(way) FROM planet_osm_polygon WHERE "natural"='coastline'
@@ -108,6 +111,7 @@ final class NativeCarto implements AutoCloseable {
             SELECT ST_Subdivide(ST_Difference(ST_MakeEnvelope(-20037508.35,-20037508.35,
                 20037508.35,20037508.35,3857),COALESCE(geom,ST_GeomFromText('POLYGON EMPTY',3857))),512)
             FROM land;
+            COMMIT;
             """);
     }
     synchronized Process load(GeoDb db,boolean ocean)throws Exception{

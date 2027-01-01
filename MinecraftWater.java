@@ -72,11 +72,22 @@ final class MinecraftWater {
                     }
                     progress.accept(new MinecraftUpgrade.Step("Saving coastlines…",index,index));
                 }
-                try(var s=c.createStatement()){s.executeUpdate("MERGE INTO meta(k,v) KEY(k) VALUES('mc.shore','1')");}
+                try(var s=c.createStatement()){s.executeUpdate("MERGE INTO meta(k,v) KEY(k) VALUES('mc.shore','1'),('mc.simplified','1')");}
             });
         }
     }
 
+    static void simplifyExisting(GeoDb db,long owner)throws Exception{
+        if("1".equals(db.getMeta("mc.simplified","")))return;
+        db.bulkLoad(owner,"Minecraft • shoreline simplification",true,b->{
+            List<Point> regions=new ArrayList<>();
+            try(var s=b.transaction().createStatement();var rs=s.executeQuery("SELECT DISTINCT rx,rz FROM mc_coasts ORDER BY rx,rz")){
+                while(rs.next())regions.add(new Point(rs.getInt(1),rs.getInt(2)));
+            }
+            for(var region:regions)new MinecraftWater(b,region).draw();
+            try(var s=b.transaction().createStatement()){s.executeUpdate("MERGE INTO meta(k,v) KEY(k) VALUES('mc.simplified','1')");}
+        });
+    }
     static void update(GeoDb.Bulk b,List<Chunk> fresh)throws SQLException{
         var regions=new LinkedHashSet<Point>();
         for(var chunk:fresh){
@@ -100,7 +111,7 @@ final class MinecraftWater {
     private static boolean land(byte cell){return cell==0 || cell>3;}
 
     // Dispose of unedited survey output only. Keep shared, edited and relation-owned elements.
-    private static void remove(Connection c,Collection<Long> ids)throws SQLException{
+    static void remove(Connection c,Collection<Long> ids)throws SQLException{
         if(ids.isEmpty())return;
         var list=new ArrayList<>(ids);
         try(var ways=c.prepareStatement("""
@@ -213,6 +224,18 @@ final class MinecraftWater {
                 }
             }
             line.add(p);
+            // Drop a single enclosed water pixel, preserving islands and open survey edges.
+            if(line.size()==5&&line.getFirst().equals(line.getLast())){
+                long twice=0;
+                for(int i=1;i<line.size();i++){
+                    Point a=line.get(i-1),d=line.get(i);twice+=(long)a.x*d.z-(long)a.z*d.x;
+                }
+                if(twice==2)continue;
+            }
+            if(line.size()>12){
+                var simple=RoadGraph.simplify(line.stream().map(q->new RoadGraph.P(q.x,q.z)).toList(),.82);
+                line=new ArrayList<>(simple.stream().map(q->new Point(q.x(),q.z())).toList());
+            }
             for(int i=0;i<line.size()-1;i+=GeoDb.MAX_WAY_NODES-1)
                 way(line.subList(i,Math.min(i+GeoDb.MAX_WAY_NODES,line.size())));
         }

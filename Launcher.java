@@ -26,6 +26,49 @@ final class Launcher extends JFrame {
     private final JLabel sys = new JLabel(" ");
     private final com.sun.management.OperatingSystemMXBean os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
 
+    private final JTabbedPane library=new JTabbedPane();
+    private final Set<String> opening=ConcurrentHashMap.newKeySet();
+    private final JButton pin=new JButton("Pin");
+    private final JButton migrate=new JButton("Move map to save…");
+    private final JButton compress=new JButton("Compress World");
+    private final JButton manage=new JButton("Manage ▾");
+    private PlanetMeta current(){
+        int row=table.getSelectedRow();
+        return row>=0&&row<rows.size()?rows.get(row):null;
+    }
+    private void moveMap(){
+        var p=sel();if(p==null||!p.minecraft()||pm.worlds.paths.containsKey(p.id))return;
+        var options=pm.list().stream().filter(w->pm.worlds.pending(w.id)).toList();
+        if(options.isEmpty()){JOptionPane.showMessageDialog(this,"No unlinked saves found.");return;}
+        String name=(String)JOptionPane.showInputDialog(this,"Move "+p.name+" and its backups into which Minecraft save?\nClose Minecraft first. The map will travel with the save, including when shared or deleted.",
+            "Move map to save",JOptionPane.QUESTION_MESSAGE,null,options.stream().map(w->w.name).toArray(),null);
+        if(name==null||!ensureStopped(p,"move this map"))return;
+        var target=options.stream().filter(w->w.name.equals(name)).findFirst().orElseThrow();
+        if(opening.contains(target.id)||!opening.add(p.id))return;
+        opening.add(target.id);showDetails();
+        busy("Checking source and backing up…",()->{
+            try{pm.worlds.migrate(pm,p.id,target.id);}
+            catch(Exception ex){throw new RuntimeException(ex);}
+            finally{opening.remove(p.id);opening.remove(target.id);}
+        },()->selectId(target.id));
+    }
+    private void selectId(String id){
+        refresh();
+        for(int i=0;i<rows.size();i++)if(rows.get(i).id.equals(id)){
+            table.setRowSelectionInterval(i,i);table.scrollRectToVisible(table.getCellRect(i,0,true));return;
+        }
+    }
+    private void compress(){
+        var p=sel();if(p==null||!ensureStopped(p,"compact the database"))return;
+        var file=pm.dir(p.id).resolve("db/geo.mv.db").toFile();
+        long before=file.length();
+        if(!opening.add(p.id))return;showDetails();
+        busy("Backing up and compacting…",()->{
+            try{pm.backup(p.id,"before-compact");WorldLibrary.compact(pm.dir(p.id));}
+            catch(Exception ex){throw new RuntimeException(ex);}
+            finally{opening.remove(p.id);}
+        },()->JOptionPane.showMessageDialog(this,"Database   "+size(before)+" → "+size(file.length())+"\nBackup retained in the backups folder."));
+    }
     Launcher() {
         super(Version.NAME);
         Color pine=new Color(30,72,61), cream=new Color(248,245,235);
@@ -59,8 +102,8 @@ final class Launcher extends JFrame {
         mast.add(actions,BorderLayout.EAST);
         north.add(mast,BorderLayout.NORTH);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        setSize(1130, 655);
-        setMinimumSize(new Dimension(900,490));
+        setSize(1250, 725);
+        setMinimumSize(new Dimension(1130,550));
         setLocationRelativeTo(null);
         JToolBar tb = new JToolBar();
         tb.setFloatable(false);
@@ -77,14 +120,14 @@ final class Launcher extends JFrame {
         add(tb, "Load OSM file…", e -> loadOsmFile());
         add(tb, "JOSM / API info", e -> browse("/connect"));
         tb.addSeparator();
-        JButton more = button("Manage \u25BE",pine,cream);
+        JButton more = manage;
         JPopupMenu pop = new JPopupMenu();
         item(pop, "Update Minecraft map…", () -> {
             PlanetMeta selected=sel();
             if(selected==null)return;
             if(!selected.minecraft()){JOptionPane.showMessageDialog(this,"Choose a Minecraft planet first.");return;}
             if(running.containsKey(selected.id)){
-                JOptionPane.showMessageDialog(this,"This map is already up to date.");return;
+                JOptionPane.showMessageDialog(this,"Close this map before updating it.");return;
             }
             MinecraftUpgrade.show(this,pm,selected,this::refresh,null);
         });
@@ -92,7 +135,8 @@ final class Launcher extends JFrame {
             PlanetMeta selected=sel();
             if(selected==null)return;
             if(!selected.minecraft()){JOptionPane.showMessageDialog(this,"Choose a Minecraft planet first.");return;}
-            var plan=MinecraftScan.choose(this);
+            MinecraftScan.Plan plan;
+            try{plan=pm.worlds.paths.containsKey(selected.id)?new MinecraftScan.Plan(MinecraftAnvil.regions(pm.dir(selected.id).getParent()),MinecraftScan.Bounds.ALL):MinecraftScan.choose(this);}catch(Exception ex){error("Save unavailable",ex);return;}
             if(plan!=null && ensureStopped(selected,"scan the world"))MinecraftScan.show(this,pm,selected.id,plan,this::refresh);
         });
         item(pop, "Recover Minecraft map…", () -> {
@@ -130,7 +174,18 @@ final class Launcher extends JFrame {
         item(pop, "Show planet folder", this::openFolder);
         more.addActionListener(e -> pop.show(more, 0, more.getHeight()));
         tb.add(more);
-        north.add(tb,BorderLayout.SOUTH);
+        var nav=new JPanel(new BorderLayout());
+        library.addTab("Planets",new JPanel());library.addTab("Minecraft worlds",new JPanel());
+        library.addChangeListener(e->refresh());
+        nav.add(library,BorderLayout.CENTER);
+        var actions2=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,2));
+        var reload=new JButton("Refresh");
+        reload.addActionListener(e->refresh());
+        pin.addActionListener(e->{var p=current();if(p!=null)try{pm.worlds.pin(p.id);selectId(p.id);}catch(Exception ex){error("Pin failed",ex);}});
+        compress.addActionListener(e->compress());migrate.addActionListener(e->moveMap());
+        for(var action:List.of(pin,migrate,compress,reload))actions2.add(action);
+        nav.add(actions2,BorderLayout.EAST);
+        north.add(nav,BorderLayout.CENTER);north.add(tb,BorderLayout.SOUTH);
         getContentPane().add(north, BorderLayout.NORTH);
         table.setFont(ui);
         table.setShowGrid(false);
@@ -328,11 +383,11 @@ final class Launcher extends JFrame {
     private void refresh() {
         String keep = table.getSelectedRow() >= 0 && table.getSelectedRow() < rows.size() ? rows.get(table.getSelectedRow()).id : null;
         rows.clear();
-        rows.addAll(pm.list());
+        rows.addAll(pm.list().stream().filter(p->p.minecraft()==(library.getSelectedIndex()==1)).toList());
         model.setRowCount(0);
         for (PlanetMeta p : rows) {
             PlanetRuntime rt = running.get(p.id);
-            model.addRow(new Object[]{p.name, label(p.type), rt != null ? "Running" : "Stopped", rt != null ? rt.url() : "-", rt != null ? span(System.currentTimeMillis() - rt.startedAt) : "-", size(PlanetManager.sizeOf(pm.dir(p.id)))});
+            model.addRow(new Object[]{(pm.worlds.pinned(p.id)?"★ ":"")+p.name, pm.worlds.pending(p.id)?"Minecraft save":p.minecraft()&&!pm.worlds.paths.containsKey(p.id)?"Standalone map":label(p.type), rt != null ? "Running" : pm.worlds.pending(p.id)?"Unopened":"Stopped", rt != null ? rt.url() : "-", rt != null ? span(System.currentTimeMillis() - rt.startedAt) : "-", size(PlanetManager.sizeOf(pm.dir(p.id)))});
         }
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).id.equals(keep)) table.setRowSelectionInterval(i, i);
         if (table.getSelectedRow() < 0 && !rows.isEmpty()) table.setRowSelectionInterval(0, 0);
@@ -342,6 +397,15 @@ final class Launcher extends JFrame {
     private static String label(String t) { if(t.equals("MINECRAFT"))return "Minecraft"; if(t.equals("concept"))return "Concept Mode"; if(t.startsWith("RANDOM_COUNTRY"))return "Single country"; if(t.startsWith("RANDOM_CONTINENTAL"))return "Continental world"; if(t.startsWith("BACKUP_"))return t.startsWith("BACKUP_OGF")?"OGF backup":"OSM backup"; return t.equals("SANDBOX") ? "Sandbox (endless land)" : t.equals("ENDLESS_OCEAN") ? "Endless ocean" : t.equals("EARTH") ? "Earth (Natural Earth data)" : t; }
 
     private void showDetails() {
+        var entry=current();
+        boolean ready=entry!=null&&!pm.worlds.pending(entry.id)&&!opening.contains(entry.id);
+        pin.setEnabled(entry!=null);pin.setText(entry!=null&&pm.worlds.pinned(entry.id)?"Unpin":"Pin");
+        migrate.setVisible(library.getSelectedIndex()==1);
+        migrate.setEnabled(ready&&entry.minecraft()&&!pm.worlds.paths.containsKey(entry.id));
+        compress.setEnabled(ready);manage.setEnabled(ready);
+        if(entry!=null&&pm.worlds.pending(entry.id)){
+            details.setText(entry.name+"\n\nOpen to survey this save for the first time. Close Minecraft first.\n\nIf you already have a standalone map, select it and choose Move map to save first.\n\n"+pm.dir(entry.id).getParent());return;
+        }
         int i = table.getSelectedRow();
         if (i < 0 || i >= rows.size()) { details.setText(""); return; }
         PlanetMeta p = rows.get(i);
@@ -360,6 +424,9 @@ final class Launcher extends JFrame {
             try { b.append("\nContents: ").append(rt.db.stats()).append('\n'); } catch (Exception ignored) {}
         }
         try { b.append("Backups:  ").append(pm.backups(p.id).size()).append('\n'); } catch (Exception ignored) {}
+        b.append("\nMap storage (excludes game files)\n");
+        for(String folder:List.of("db","survey","tilecache","backups","logs"))
+            b.append(folder).append("    ").append(size(PlanetManager.sizeOf(pm.dir(p.id).resolve(folder)))).append('\n');
         details.setText(b.toString());
         details.setCaretPosition(0);
     }
@@ -383,8 +450,8 @@ final class Launcher extends JFrame {
     void newPlanet(boolean minecraft) {
         JTextField name = new JTextField(24), user = new JTextField("admin", 24);
         JPasswordField p1 = new JPasswordField("1234",24), p2 = new JPasswordField("1234",24);
-        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap", "Concept Mode - Earth with editable OpenStreetMap imports","Minecraft - JourneyMap (Fabric 26.2)","Minecraft - scan a saved world (offline)"});
-        if(minecraft)type.setSelectedIndex(6);
+        JComboBox<String> type = new JComboBox<>(new String[]{"Sandbox - endless land, no ocean", "Endless ocean - draw coastlines to make land", "Earth - real land, lakes, rivers, borders and cities (Natural Earth)", "Random world", "OpenGeoFiction Backup / OpenStreetMap", "Concept Mode - Earth with editable OpenStreetMap imports"});
+        if(minecraft){library.setSelectedIndex(1);refresh();return;}
         var presets=Mods.list().stream().filter(m->m.enabled()&&!m.country().isEmpty()).toList();
         for(var mod:presets)type.addItem("Mod · "+mod.name());
         JPanel pn = new JPanel(new GridLayout(0, 1, 4, 4));
@@ -407,27 +474,15 @@ final class Launcher extends JFrame {
                     if(chosen==null)return;
                 }
                 if(type.getSelectedIndex()==5)chosen="concept";
-                boolean scan=type.getSelectedIndex()==7;
-                if(type.getSelectedIndex()==6 || scan)chosen="MINECRAFT";
-                if(type.getSelectedIndex()>=8)chosen=presets.get(type.getSelectedIndex()-8).country();
+                if(type.getSelectedIndex()>=6)chosen=presets.get(type.getSelectedIndex()-6).country();
                 final String t=chosen;
                 String n = name.getText(), u = user.getText(), pw = new String(p1.getPassword());
                 Accounts.validateNewAccount(u, pw);
                 if (n.isBlank()) throw new IllegalArgumentException("Give the planet a name.");
-                if(scan){
-                    var plan=MinecraftScan.choose(this);
-                    if(plan==null)return;
-                    var id=new java.util.concurrent.atomic.AtomicReference<String>();
-                    busy("Creating Minecraft planet…",()->{
-                        try{id.set(pm.create(n,t,u,pw).id);}catch(Exception ex){throw new RuntimeException(ex);}
-                    },()->MinecraftScan.show(this,pm,id.get(),plan,this::refresh));
-                    return;
-                }
-                Path day=t.equals("MINECRAFT")?MinecraftSetup.choose(this,null):null;
-                if(t.equals("MINECRAFT") && day==null)return;
+                library.setSelectedIndex(0);
                 busy("Creating \"" + n + "\"...", () -> {
                     try { PlanetMeta created=pm.create(n, t, u, pw, (pct, msg) -> SwingUtilities.invokeLater(() -> status.setText("Generating world... " + pct + "%  -  " + msg)));
-                        if(day!=null) MinecraftWorld.link(pm.dir(created.id),created,day); }
+                         }
                     catch (Exception e) { throw new RuntimeException(e); }
                 }, null);
                 return;
@@ -442,20 +497,28 @@ final class Launcher extends JFrame {
     private void start(boolean openBrowser) {
         PlanetMeta m = sel();
         if (m == null) return;
-        if (running.containsKey(m.id)) { if (openBrowser) browse(""); return; }
+        if (running.containsKey(m.id)) { pm.worlds.opened(m.id);selectId(m.id);if (openBrowser) browse(""); return; }
+        if(opening.contains(m.id))return;
+        if(pm.worlds.pending(m.id)&&pm.list().stream().anyMatch(w->w.minecraft()&&!pm.worlds.paths.containsKey(w.id))){
+            if(JOptionPane.showConfirmDialog(this,"Create a new map for "+m.name+"?\nIf you want to keep edits from a standalone map, cancel and select Move map to save first.","First survey",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+        }
         if (m.format > Version.FORMAT) { error("This planet was made by a newer version of " + Version.NAME + " (format " + m.format + "). Update the application to open it.", null); return; }
         if(m.minecraft() && !m.shoreBackup){
             MinecraftUpgrade.show(this,pm,m,this::refresh,()->start(openBrowser));
             return;
         }
-        busy("Opening \"" + m.name + "\"...", () -> {
+        opening.add(m.id);showDetails();
+        busy(pm.worlds.pending(m.id)?"Surveying "+m.name+"…":"Opening \"" + m.name + "\"...", () -> {
             try {
+                if(pm.worlds.pending(m.id))pm.worlds.initialise(pm,m);
                 PlanetMeta meta = pm.prepareToOpen(m.id);      // automatic backup first if the engine version changed
+                pm.worlds.refreshMoved(pm,meta);
                 PlanetRuntime rt = new PlanetRuntime(meta, pm.dir(m.id));
                 rt.start();
-                running.put(m.id, rt);
+                running.put(m.id, rt);pm.worlds.opened(m.id);
             } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new RuntimeException(e); }
-        }, () -> { if (openBrowser) browse(""); });
+            finally{opening.remove(m.id);}
+        }, () -> { library.setSelectedIndex(m.minecraft()?1:0);selectId(m.id);if (openBrowser) browse(""); });
     }
 
     private void closePlanet() {
@@ -467,8 +530,10 @@ final class Launcher extends JFrame {
     private void restartPlanet() {
         PlanetMeta m = sel();
         if (m == null) return;
+        if(opening.contains(m.id))return;
+        if(!running.containsKey(m.id)){start(false);return;}
         busy("Restarting \"" + m.name + "\"...", () -> {
-            try { stopNow(m.id); PlanetMeta meta = pm.get(m.id); PlanetRuntime rt = new PlanetRuntime(meta, pm.dir(m.id)); rt.start(); running.put(m.id, rt); }
+            try { stopNow(m.id); PlanetMeta meta = pm.get(m.id); PlanetRuntime rt = new PlanetRuntime(meta, pm.dir(m.id)); rt.start(); running.put(m.id, rt);pm.worlds.opened(m.id); }
             catch (Exception e) { throw new RuntimeException(e); }
         }, null);
     }
@@ -627,6 +692,7 @@ final class Launcher extends JFrame {
     }
 
     private void quit() {
+        if(!opening.isEmpty()){status.setText("Wait for the map operation to finish before closing.");return;}
         if(Updater.installing.get()){
             status.setText("Finishing your update. Please wait before closing Realms.");
             return;

@@ -58,7 +58,7 @@ final class MinecraftWorld implements AutoCloseable {
 
     private record Entry(long updated,BufferedImage image){}
     private final Map<Path,Entry> cache=new LinkedHashMap<>(32,.75f,true){
-        protected boolean removeEldestEntry(Map.Entry<Path,Entry> e){return size()>32;}
+        protected boolean removeEldestEntry(Map.Entry<Path,MinecraftWorld.Entry> e){return size()>32;}
     };
     private BufferedImage region(Path file) throws IOException {
         if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)) return null;

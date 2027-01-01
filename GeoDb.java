@@ -43,7 +43,7 @@ final class GeoDb implements AutoCloseable {
     private boolean closed;
 
     static String url(Path dbDir) {
-        return "jdbc:h2:file:" + dbDir.toAbsolutePath().toString().replace('\\', '/') + "/geo;DB_CLOSE_ON_EXIT=FALSE;MAX_COMPACT_TIME=0;AUTO_COMPACT_FILL_RATE=0";
+        return "jdbc:h2:file:" + dbDir.toAbsolutePath().toString().replace('\\', '/') + "/geo;DB_CLOSE_ON_EXIT=FALSE;MAX_COMPACT_TIME=1500;AUTO_COMPACT_FILL_RATE=50";
     }
 
     GeoDb(Path dbDir) throws SQLException {
@@ -67,6 +67,8 @@ final class GeoDb implements AutoCloseable {
 
     private static final String[] SCHEMA = {
         "CREATE TABLE IF NOT EXISTS mc_coasts(way_id BIGINT PRIMARY KEY, rx INT, rz INT, shape UUID)",
+        "CREATE TABLE IF NOT EXISTS mc_generated(shape UUID PRIMARY KEY,way_id BIGINT)",
+        "CREATE INDEX IF NOT EXISTS mc_generated_way ON mc_generated(way_id)",
         "CREATE INDEX IF NOT EXISTS mc_region ON mc_coasts(rx,rz)",
         "CREATE TABLE IF NOT EXISTS mc_roads(edge VARCHAR PRIMARY KEY)",
         "CREATE TABLE IF NOT EXISTS mc_chunks(filename VARCHAR PRIMARY KEY,cells VARBINARY(256))",
@@ -311,6 +313,10 @@ final class GeoDb implements AutoCloseable {
                     }
                 }
             }
+        }
+        if(out.isEmpty()&&type!='r'){
+            Elem first=get(type,id);
+            if(first!=null&&first.version==1)out.add(first);
         }
         return out;
     }
@@ -601,6 +607,7 @@ final class GeoDb implements AutoCloseable {
                     if (e.changeset != 0 && e.changeset != csId) throw new ApiError(409, "Changeset mismatch: Provided " + e.changeset + ", server had: " + csId + " of " + name + " " + e.id);
                     e.version = cur.version + 1; e.changeset = csId; e.ts = ts; e.uid = uid;
                     resolveRefs(c, e, idMap, ch.oldId);
+                    baseline(c,cur);
                     updateCurrent(c, e);
                     insertHistory(c, e);
                     if (e.type == 'n') { grow(box, cur.lat, cur.lon); grow(box, e.lat, e.lon); dirty.rect(cur.lat, cur.lon, cur.lat, cur.lon); dirty.rect(e.lat, e.lon, e.lat, e.lon); if (cur.lat != e.lat || cur.lon != e.lon) movedNodes.add(e.id); }
@@ -627,6 +634,7 @@ final class GeoDb implements AutoCloseable {
                     if (cur.type == 'r') dirty.all = true;
                     Elem del = new Elem();
                     del.type = cur.type; del.id = cur.id; del.version = cur.version + 1; del.changeset = csId; del.ts = ts; del.uid = uid; del.visible = false;
+                    baseline(c,cur);
                     markDeleted(c, del);
                     insertHistory(c, del);
                     res.add(new DiffEntry(e.type, ch.oldId, null, null));
@@ -795,6 +803,13 @@ final class GeoDb implements AutoCloseable {
         if (d.type != 'n') writeChildren(c, d);
     }
 
+    // Untouched generated v1 lives in the current tables. Materialise it on the first edit.
+    private void baseline(Connection c,Elem e)throws SQLException{
+        if(e.version!=1||e.type=='r')return;
+        try(var q=c.prepareStatement("SELECT 1 FROM "+(e.type=='n'?"node_hist":"way_hist")+" WHERE id=? AND version=1")){
+            q.setLong(1,e.id);try(var r=q.executeQuery()){if(!r.next())insertHistory(c,e);}
+        }
+    }
     private void insertHistory(Connection c, Elem e) throws SQLException {
         if (e.type == 'n') {
             try (PreparedStatement p = c.prepareStatement("INSERT INTO node_hist(" + NODE_COLS + ") VALUES(?,?,?,?,?,?,?,?,?)")) {
@@ -850,7 +865,14 @@ final class GeoDb implements AutoCloseable {
         private final long cs, uid, ts = now();
         private final PreparedStatement nIns, nHist, wIns, wHist, wnIns;
         private int pending;
-        private boolean atomic;
+        private boolean atomic,generated;
+        void addJunctions(long id,long[] refs)throws SQLException{
+            Elem e=get('w',id);
+            if(e==null||!e.visible||refs.length>MAX_WAY_NODES)throw new SQLException("Invalid junction target");
+            baseline(c,e);
+            e.version++;e.changeset=cs;e.uid=uid;e.ts=ts;e.nodes=refs;
+            updateCurrent(c,e);insertHistory(c,e);importedWays.add(id);
+        }
         final Dirty dirty=new Dirty();
         long nodes, ways;
 
@@ -882,7 +904,7 @@ final class GeoDb implements AutoCloseable {
         long node(int lat, int lon, Map<String, String> tags) throws SQLException {
             long id = next[0].incrementAndGet();
             String t = encTags(tags);
-            for (PreparedStatement p : new PreparedStatement[]{nIns, nHist}) {
+            for (PreparedStatement p : generated?new PreparedStatement[]{nIns}:new PreparedStatement[]{nIns, nHist}) {
                 p.setLong(1, id); p.setInt(2, 1); p.setLong(3, cs); p.setLong(4, ts); p.setLong(5, uid); p.setBoolean(6, true); p.setInt(7, lat); p.setInt(8, lon); p.setString(9, t);
                 p.addBatch();
             }
@@ -900,7 +922,7 @@ final class GeoDb implements AutoCloseable {
             String t = encTags(tags);
             wIns.setLong(1, id); wIns.setLong(2, cs); wIns.setLong(3, ts); wIns.setLong(4, uid); wIns.setString(5, t);
             wIns.setInt(6, minLat); wIns.setInt(7, minLon); wIns.setInt(8, maxLat); wIns.setInt(9, maxLon); wIns.addBatch();
-            wHist.setLong(1, id); wHist.setLong(2, cs); wHist.setLong(3, ts); wHist.setLong(4, uid); wHist.setString(5, t); wHist.setString(6, encNodes(nodeIds)); wHist.addBatch();
+            if(!generated){wHist.setLong(1, id); wHist.setLong(2, cs); wHist.setLong(3, ts); wHist.setLong(4, uid); wHist.setString(5, t); wHist.setString(6, encNodes(nodeIds)); wHist.addBatch();}
             for (int i = 0; i < nodeIds.length; i++) { wnIns.setLong(1, id); wnIns.setInt(2, i); wnIns.setLong(3, nodeIds[i]); wnIns.addBatch(); }
             ways++;
             tick(1 + nodeIds.length);
@@ -937,6 +959,7 @@ final class GeoDb implements AutoCloseable {
                     try (ResultSet rs = c.createStatement().executeQuery("SELECT COALESCE(MAX(id),0)+1 FROM changesets")) { rs.next(); cs = rs.getLong(1); }
                     Bulk b = new Bulk(c, uid, cs);
                     b.atomic=atomic;
+                    b.generated=atomic&&comment.startsWith("Minecraft • ");
                     loader.run(b);
                     b.flush();
                     recomputeBoxes(c,b.importedWays);
@@ -966,8 +989,8 @@ final class GeoDb implements AutoCloseable {
     void eraseMapData() throws SQLException {
         synchronized (writeLock) {
             try (Connection c = conn(); Statement s = c.createStatement()) {
-                for (String t : new String[]{"mc_coasts","mc_roads","mc_chunks", "concept_sources", "concept_imports", "rel_members", "way_nodes", "relations", "ways", "nodes", "node_hist", "way_hist", "rel_hist", "changesets"}) s.execute("DELETE FROM " + t);
-                s.execute("DELETE FROM meta WHERE k IN ('mc.area','mc.source','mc.shore')");
+                for (String t : new String[]{"mc_generated","mc_coasts","mc_roads","mc_chunks", "concept_sources", "concept_imports", "rel_members", "way_nodes", "relations", "ways", "nodes", "node_hist", "way_hist", "rel_hist", "changesets"}) s.execute("DELETE FROM " + t);
+                s.execute("DELETE FROM meta WHERE k IN ('mc.area','mc.source','mc.shore','mc.graph','mc.simplified')");
                 for (AtomicLong n : next) n.set(0);
                 long v = dataVersion.incrementAndGet();
                 s.execute("MERGE INTO meta(k,v) KEY(k) VALUES('dataVersion','" + v + "')");

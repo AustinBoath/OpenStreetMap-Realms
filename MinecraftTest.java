@@ -93,7 +93,7 @@ public class MinecraftTest {
                 var road=roads.stream().filter(e->"paved".equals(e.tags.get("surface"))).findFirst().orElseThrow();
                 check(road.nodes.length==2);
                 check(db.get('n',road.nodes[0]).lat==Math.round(lat(3.5)*1e7));
-                check(db.get('n',road.nodes[1]).lon==Math.round(lon(37)*1e7));
+                check(db.get('n',road.nodes[1]).lon==Math.round(lon(36.5)*1e7));
                 west[12*16+10]=5;
                 Files.write(Files.createDirectories(samples.resolve("ramps")).resolve("1,0.bin"),west);
                 world.sync();

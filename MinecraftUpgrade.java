@@ -17,18 +17,27 @@ final class MinecraftUpgrade {
         var path=pm.dir(id).resolve("db");
         long version;
         try(var db=new GeoDb(path)){
-            if("1".equals(db.getMeta("mc.shore","")))return false;
+            if("1".equals(db.getMeta("mc.shore",""))&&"2".equals(db.getMeta("mc.graph","")))return false;
+        }
+        if(meta.shoreBackup)pm.backup(id,"before-network");
+        try(var db=new GeoDb(path)){
             long owner=new Accounts(db).list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id();
             MinecraftWater.upgrade(db,owner,progress);
+            MinecraftWater.simplifyExisting(db,owner);
+            progress.accept(new Step("Connecting roads…",0,0));
+            db.bulkLoad(owner,"Minecraft • network",true,MinecraftRoads::rebuild);
             version=db.dataVersion.get();
         }
         progress.accept(new Step("Checking the saved map…",0,0));
+        progress.accept(new Step("Compacting the map database…",0,0));
+        WorldLibrary.compact(pm.dir(id));
         MinecraftRecovery.verify(path,version,true);
+
         return true;
     }
 
     static void show(Launcher owner,PlanetManager pm,PlanetMeta planet,Runnable refresh,Runnable open){
-        var dialog=new JDialog(owner,"Minecraft coastlines",true);
+        var dialog=new JDialog(owner,"Minecraft map",true);
         dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         var panel=new JPanel(new BorderLayout(0,14));
         panel.setBorder(BorderFactory.createEmptyBorder(20,24,20,24));
@@ -70,8 +79,8 @@ final class MinecraftUpgrade {
                     return;
                 }
                 if(open!=null)open.run();
-                else JOptionPane.showMessageDialog(owner,changed?"Coastlines are ready. Open the planet to explore.":"This map is already up to date.",
-                    "Minecraft coastlines",JOptionPane.INFORMATION_MESSAGE);
+                else JOptionPane.showMessageDialog(owner,changed?"Roads and coastlines are ready. Open the planet to explore.":"This map is already up to date.",
+                    "Minecraft map",JOptionPane.INFORMATION_MESSAGE);
             }
         }.execute();
         dialog.setVisible(true);

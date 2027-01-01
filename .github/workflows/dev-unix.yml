@@ -31,6 +31,7 @@ jobs:
           cp minecraft/Realms-Bridge-26.2.jar out-main/
           unzip -t out-main/Realms-Bridge-26.2.jar
           java -Djava.awt.headless=true -cp "out-main:payload/lib/h2.jar" realms.MinecraftTest
+          java -Djava.awt.headless=true -cp "out-main:payload/lib/h2.jar" realms.LibraryTest
           jar --create --file payload/lib/realms-1.3.0.jar --main-class realms.Main -C out-main .
           java -cp "out-main:payload/lib/h2.jar" realms.ConceptTest
           java -Djava.awt.headless=true -cp "out-main:payload/lib/h2.jar" realms.WebsiteLogoTest
@@ -153,4 +154,4 @@ jobs:
         run: |
           cd release
           sha256sum *.dmg *.tar.gz > SHA256SUMS.txt
-          gh release create "unix-dev-${GITHUB_RUN_NUMBER}" *.dmg *.tar.gz SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "OpenStreetMap Realms macOS and Linux ${GITHUB_RUN_NUMBER} · Minecraft location HUD" --notes "Bridge 1.4.0 displays your town, state and country in Minecraft 26.2. Open a linked planet and follow the in-app update prompt. Use named administrative boundaries at levels 8, 4 and 2. Bundled Java 21, Apple Silicon and Intel macOS, Linux x64 and ARM64. Official Carto currently requires Docker; preview tiles work without it. Manual updates. macOS ad-hoc signed, not notarized."
+          gh release create "unix-dev-${GITHUB_RUN_NUMBER}" *.dmg *.tar.gz SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "OpenStreetMap Realms macOS and Linux ${GITHUB_RUN_NUMBER} · Minecraft worlds and road mapping" --notes "Minecraft worlds now discovers Java saves. Use Move map to save before opening an existing world for the first time. Includes shared road junctions, beach mapping, pinned planets and database compaction. Exclude the OpenStreetMap-Realms folder before sharing your save. Bundled Java 21, Apple Silicon and Intel macOS, Linux x64 and ARM64. Official Carto currently requires Docker; preview tiles work without it. Manual updates. macOS ad-hoc signed, not notarized."

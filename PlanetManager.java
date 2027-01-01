@@ -13,9 +13,11 @@ final class PlanetManager {
 
     PlanetManager() { this(Dirs.planets()); }
 
-    PlanetManager(Path root) { this.root = root; }
+    final WorldLibrary worlds;
+    PlanetManager(Path root) { this(root,root.equals(Dirs.planets())?MinecraftSetup.defaultGame().resolve("saves"):root.resolveSibling("saves")); }
+    PlanetManager(Path root,Path saves){this.root=root;worlds=new WorldLibrary(saves,root.resolveSibling("launcher-order"));}
 
-    Path dir(String id) { return root.resolve(id); }
+    Path dir(String id) { return worlds.paths.getOrDefault(id,root.resolve(id)); }
 
     List<PlanetMeta> list() {
         List<PlanetMeta> out = new ArrayList<>();
@@ -29,11 +31,12 @@ final class PlanetManager {
                 }
             }
         } catch (IOException e) { throw new UncheckedIOException(e); }
-        out.sort(Comparator.comparingLong((PlanetMeta p) -> p.created).thenComparing(p -> p.name));
+        try{out.addAll(worlds.discover());}catch(IOException e){System.err.println(e);}
+        worlds.sort(out);
         return out;
     }
 
-    PlanetMeta get(String id) throws IOException { return PlanetMeta.load(dir(id)); }
+    PlanetMeta get(String id) throws IOException { PlanetMeta p=PlanetMeta.load(dir(id));p.id=id;return p; }
 
     /**
      * Prepares a planet for opening with this engine: refuses planets from a newer format, and when the planet was last

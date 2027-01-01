@@ -28,8 +28,8 @@ final class ReleaseNotes {
         card.setBackground(cream);
         JLabel heading=new JLabel("<html><body style='width:360px'>"
             +"<font color='#ffc66a'><b>WHAT’S NEW &nbsp; / &nbsp; "+Updater.installed()+"</b></font>"
-            +"<h1>Your location in Minecraft</h1>"
-            +"See your town, state and country in the top left of the Overworld as you cross borders.</body></html>");
+            +"<h1>Minecraft worlds</h1>"
+            +"Realms finds Java saves automatically. Open a world to map it.</body></html>");
         heading.setOpaque(true);
         heading.setBackground(pine);
         heading.setForeground(cream);
@@ -37,12 +37,12 @@ final class ReleaseNotes {
         card.add(heading,BorderLayout.NORTH);
         JLabel changes=new JLabel("""
             <html><body style='width:360px'>
-            <b>Update the bridge</b><br>
-            Open your linked Minecraft planet. Realms installs Bridge 1.4.0. Relaunch Minecraft with Fabric, enter the Overworld and choose Check again.
-            <br><br><b>Map your borders</b><br>
-            In Edit, draw a closed boundary, give it a name and set boundary=administrative. Use admin_level=8 for towns, 4 for states and 2 for countries.
-            <br><br><b>Walk across a border</b><br>
-            The label changes as you travel. Unmapped areas stay blank. Your last saved boundaries work with Realms closed.
+            <b>Keep your existing edits</b><br>
+            Close Minecraft. Before opening a fresh save entry, select your standalone map in Minecraft worlds and choose Move map to save. Pick its original save.
+            <br><br><b>Check before sharing</b><br>
+            Maps now travel with the save. Exclude the OpenStreetMap-Realms folder before sharing a world to keep accounts and backups private.
+            <br><br><b>Explore the map</b><br>
+            Try the new road junctions and beach mapping. Pin favourites, sort by recent use automatically and reclaim space with Compress World.
             </body></html>
             """);
         changes.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,14));

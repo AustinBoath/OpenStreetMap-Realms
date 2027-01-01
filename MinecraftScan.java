@@ -71,6 +71,7 @@ final class MinecraftScan {
         int focusX=area.x,focusZ=area.z;
         Path database=planet.resolve("db");
         long expected;
+        boolean regenerated=false;
         try(var db=new GeoDb(database)){
             String previous=db.getMeta("mc.source","");
             if(!previous.isEmpty()&&!previous.equals(region.toString()))
@@ -78,6 +79,7 @@ final class MinecraftScan {
             long owner=new Accounts(db).list().stream().filter(Accounts.User::isAdmin).findFirst().orElseThrow().id();
             progress.accept("Checking Minecraft coastlines…");
             MinecraftWater.upgrade(db,owner,s->progress.accept(s.message()));
+            MinecraftWater.simplifyExisting(db,owner);
             for(Path p:files){
                 if(stop.getAsBoolean())break;
                 visited++;
@@ -110,7 +112,7 @@ final class MinecraftScan {
                 }catch(IOException e){errors++;if(firstError.isEmpty())firstError=p.getFileName()+" • "+e;continue;}
                 if(chunks.isEmpty())continue;
                 if(previous.isEmpty()){db.setMeta("mc.source",region.toString());previous=region.toString();}
-                added+=importSaved(db,owner,chunks);
+                added+=importSaved(db,owner,chunks,true);
                 Path temp=Files.createTempFile(raster,"surface",".part");
                 try{
                     ImageIO.write(image,"png",temp.toFile());
@@ -123,15 +125,24 @@ final class MinecraftScan {
                 meta.zoom=area.width==0?16:Math.clamp((int)Math.floor(Math.log(WIDTH*2/Math.max(area.width,area.height))/Math.log(2)),14,19);
                 meta.save(planet);
             }
+            if(!"2".equals(db.getMeta("mc.graph",""))){
+                regenerated=true;
+                progress.accept("Joining roads and simplifying village paths…");
+                db.bulkLoad(owner,"Minecraft • network",true,MinecraftRoads::rebuild);
+            }
             expected=db.dataVersion.get();
         }
         progress.accept("Reopening the map and checking saved data…");
+        if(added>0||regenerated)WorldLibrary.compact(planet);
         MinecraftRecovery.verify(database,expected,true);
         return new Report(scanned,added,errors,stop.getAsBoolean(),firstError);
     }
 
     // A rescan may add missing road cells. Never replace a mapped feature or recreate a user-deleted edge.
     static int importSaved(GeoDb db,long owner,List<Chunk> chunks)throws Exception{
+        return importSaved(db,owner,chunks,false);
+    }
+    static int importSaved(GeoDb db,long owner,List<Chunk> chunks,boolean defer)throws Exception{
         var fresh=new ArrayList<Chunk>();
         var repairs=new ArrayList<Chunk>();
         try(var c=db.conn();var find=c.prepareStatement("SELECT cells FROM mc_chunks WHERE filename=?")){
@@ -140,7 +151,7 @@ final class MinecraftScan {
                 try(var r=find.executeQuery()){
                     if(!r.next()){fresh.add(chunk);continue;}
                     byte[] old=r.getBytes(1);boolean changed=false;
-                    for(int i=0;i<256;i++)if(old[i]==0 && chunk.cells()[i]==5){old[i]=5;changed=true;}
+                    for(int i=0;i<256;i++)if((old[i]==0 && chunk.cells()[i]>=4)||(old[i]==5&&chunk.cells()[i]==10)){old[i]=chunk.cells()[i];changed=true;}
                     if(changed)repairs.add(new Chunk(chunk.name(),chunk.x(),chunk.z(),old));
                 }
             }
@@ -173,7 +184,12 @@ final class MinecraftScan {
                 }
                 MinecraftWater.update(b,fresh);
                 fresh.addAll(repairs);
-                MinecraftRoads.scan(b,fresh,find);
+                boolean relevant=false;
+                for(var ch:fresh)for(byte cell:ch.cells())if(cell>=4){relevant=true;break;}
+                if(relevant){
+                    if(defer)try(var s=b.transaction().createStatement()){s.executeUpdate("MERGE INTO meta(k,v) KEY(k) VALUES('mc.graph','pending')");}
+                    else MinecraftRoads.rebuild(b);
+                }
                 // Invalidate only tiles covering surveyed regions and the road lookup halo.
                 var affected=new HashSet<MinecraftWater.Point>();
                 for(var ch:fresh)affected.add(new MinecraftWater.Point(ch.x()>>5,ch.z()>>5));
